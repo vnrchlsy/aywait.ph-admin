@@ -26,7 +26,7 @@ export function QueueItem({ report, screenshotUrl }: { report: Report; screensho
     .join(' · ')
 
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4">
+    <article className="border-[3px] border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2>
           <Plate value={report.plate_display} size="md" />
@@ -45,7 +45,7 @@ export function QueueItem({ report, screenshotUrl }: { report: Report; screensho
       </p>
       <p className="mt-2 text-sm">
         {screenshotUrl ? (
-          <a href={screenshotUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-blue underline">
+          <a href={screenshotUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-ink underline">
             View screenshot
           </a>
         ) : (
@@ -61,7 +61,7 @@ export function QueueItem({ report, screenshotUrl }: { report: Report; screensho
             onChange={(e) => setNote(e.target.value)}
             maxLength={500}
             rows={2}
-            className="mt-1 block min-h-11 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+            className="mt-1 block min-h-11 w-full border-[3px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
         </label>
         <Button variant="danger-quiet" disabled={pending} onClick={() => run(() => rejectReport(report.id, note))}>
@@ -72,7 +72,7 @@ export function QueueItem({ report, screenshotUrl }: { report: Report; screensho
         </Button>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="mt-3 text-sm font-bold text-ink">
           {error}
         </p>
       )}

@@ -1,6 +1,7 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { publicSummaries } from './rest'
 
 function readEnv(file: string, key: string): string {
   const env = readFileSync(path.resolve(process.cwd(), file), 'utf8')
@@ -13,11 +14,6 @@ const SUPABASE_URL = readEnv('.env.local', 'NEXT_PUBLIC_SUPABASE_URL')
 const SERVICE_KEY = readEnv('.env.local', 'SUPABASE_SERVICE_ROLE_KEY')
 const PUBLIC_SITE = 'http://localhost:3000'
 const headers = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' }
-
-// React inserts <!-- --> between adjacent text nodes in SSR output; strip them so text matches.
-async function publicHtml(request: APIRequestContext, plate: string) {
-  return (await request.get(`${PUBLIC_SITE}/plate/${plate}`)).text().then((t) => t.replaceAll('<!-- -->', ''))
-}
 
 async function signIn(page: Page, email: string) {
   await page.goto('/login')
@@ -40,8 +36,8 @@ async function insertRequest(request: APIRequestContext, body: Record<string, un
 }
 
 test('moderator resolves review requests as Removed and Kept', async ({ page, request }) => {
-  const [report] = await rest(request, 'reports?plate=eq.XYZ5678&status=eq.published&select=id')
-  expect(await publicHtml(request, 'XYZ5678')).not.toContain('No reports for this plate yet')
+  const [report] = await rest(request, 'reports?plate=eq.XYZ5678&status=eq.verified&select=id')
+  expect(await publicSummaries(request, 'XYZ5678')).not.toHaveLength(0)
 
   const removeId = await insertRequest(request, {
     plate: 'XYZ5678',
@@ -77,14 +73,14 @@ test('moderator resolves review requests as Removed and Kept', async ({ page, re
   await expect(items).toHaveCount(1)
   await expect(items.filter({ hasText: 'This is not my plate' })).toHaveCount(0)
 
-  expect(await publicHtml(request, 'XYZ5678')).toContain('No reports for this plate yet')
+  expect(await publicSummaries(request, 'XYZ5678')).toHaveLength(0)
   const [req] = await rest(request, `review_requests?id=eq.${removeId}&select=status,resolved_by,resolved_at,admin_note`)
   expect(req.status).toBe('removed')
   expect(req.resolved_by).not.toBeNull()
   expect(req.resolved_at).not.toBeNull()
   expect(req.admin_note).toBe('Plate was misread')
   const [rep] = await rest(request, `reports?id=eq.${report.id}&select=status,admin_note,reviewed_by`)
-  expect(rep.status).toBe('removed')
+  expect(rep.status).toBe('archived')
   expect(rep.admin_note).toBe('Plate was misread')
   expect(rep.reviewed_by).not.toBeNull()
 
@@ -99,7 +95,7 @@ test('moderator resolves review requests as Removed and Kept', async ({ page, re
   expect(kept.resolved_by).not.toBeNull()
   expect(kept.resolved_at).not.toBeNull()
   const reports = await rest(request, 'reports?plate=eq.XYZ5678&select=status')
-  expect(reports.map((r) => r.status)).toEqual(['removed'])
+  expect(reports.map((r) => r.status)).toEqual(['archived'])
 })
 
 test('request shows its own plate and warns when the linked report is for another plate', async ({ page, request }) => {

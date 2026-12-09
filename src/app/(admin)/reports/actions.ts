@@ -95,31 +95,19 @@ export async function updateReport(id: string, formData: FormData): Promise<Repo
 }
 
 export async function removeReport(id: string, note?: string): Promise<ReportActionResult> {
-  const { userId } = await requireAdmin()
+  await requireAdmin()
   if (typeof id !== 'string' || !id) return { ok: false, error: 'Invalid request.' }
   const adminNote = typeof note === 'string' ? note.trim().slice(0, 500) || null : null
 
+  // Atomic in the database: report -> archived and any open dispute on it -> removed.
+  // Called with the admin's own session (not the service role); the function checks the role.
   const supabase = await createServerSupabase()
-  const { data, error } = await supabase
-    .from('reports')
-    .update({
-      status: 'removed',
-      admin_note: adminNote,
-      reviewed_by: userId,
-      reviewed_at: new Date().toISOString(),
-    })
-    .eq('id', id)
-    .neq('status', 'removed')
-    .select('id')
+  const { error } = await supabase.rpc('remove_report', { p_id: id, p_note: adminNote ?? undefined })
+  revalidate(id)
+  revalidatePath('/reviews')
   if (error) {
     console.error('removeReport failed:', error.code, error.message)
     return { ok: false, error: 'Could not remove the report. Try again.' }
-  }
-
-  revalidate(id)
-  if (!data || data.length === 0) {
-    const { data: row } = await supabase.from('reports').select('status').eq('id', id).maybeSingle()
-    return { ok: false, error: row?.status === 'removed' ? 'Already removed.' : 'Report not found.' }
   }
   return { ok: true }
 }

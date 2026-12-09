@@ -4,11 +4,15 @@ import { publicEnv } from '@/lib/env'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { ReviewItem } from '@/components/ReviewItem'
 
-// Same labels as the public site's review form.
+// Interim until the Disputes queue rewrite.
 const REASON_LABELS = {
   wrong_plate: 'Wrong plate',
   false_report: 'The report is false',
   other: 'Other',
+  new_owner: 'New vehicle owner / recently bought or transferred',
+  borrowed_vehicle: 'Different rider was borrowing or renting the vehicle',
+  cleared_by_platform: 'Cleared or dismissed by Grab / Angkas / Move It / JoyRide',
+  unredacted_pii: 'Contains unredacted personal info (face, name, phone number)',
 } as const
 
 export default function ReviewsPage() {
@@ -59,7 +63,7 @@ async function ReviewList() {
             reportPlate={report && report.plate !== r.plate ? report.plate_display : null}
             publicUrl={`${base}/plate/${encodeURIComponent(r.plate)}`}
             reasonLabel={REASON_LABELS[r.reason]}
-            message={r.message}
+            message={r.message ?? ''}
             contactEmail={r.contact_email}
             createdAt={r.created_at}
             hasReport={!!r.report_id}

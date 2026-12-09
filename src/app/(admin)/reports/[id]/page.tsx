@@ -14,7 +14,7 @@ export default function ReportPage({ params }: PageProps<'/reports/[id]'>) {
   return (
     <div>
       <p className="text-sm">
-        <Link href="/reports" className="inline-flex min-h-11 items-center text-blue underline">
+        <Link href="/reports" className="inline-flex min-h-11 items-center text-ink underline">
           All reports
         </Link>
       </p>
@@ -43,12 +43,12 @@ async function ReportDetail({ params }: { params: PageProps<'/reports/[id]'>['pa
         <SourceLabel source={report.source_type} />
       </p>
       {report.admin_note && (
-        <p className="mt-3 rounded-xl border border-line bg-soft p-3 text-sm text-ink">
+        <p className="mt-3 border-[3px] border-line bg-soft p-3 text-sm text-ink">
           <span className="font-bold">Admin note:</span> {report.admin_note}
         </p>
       )}
       <EditReportForm report={report} />
-      {report.status !== 'removed' && <RemoveReport id={report.id} />}
+      {report.status !== 'archived' && <RemoveReport id={report.id} />}
     </div>
   )
 }

@@ -53,7 +53,7 @@ export async function addReportFromPost(formData: FormData): Promise<AddReportRe
     source_type: 'public_post',
     source_site: input.sourceSite,
     source_url: input.sourceUrl,
-    status: 'published',
+    status: 'verified',
     submitted_by: userId,
     reviewed_by: userId,
     reviewed_at: new Date().toISOString(),

@@ -43,9 +43,9 @@ export async function resolveReview(
   if (outcome === 'removed' && request.report_id) {
     const { error } = await supabase
       .from('reports')
-      .update({ status: 'removed', admin_note: adminNote, reviewed_by: userId, reviewed_at: now })
+      .update({ status: 'archived', admin_note: adminNote, reviewed_by: userId, reviewed_at: now })
       .eq('id', request.report_id)
-      .neq('status', 'removed')
+      .neq('status', 'archived')
     if (error) {
       console.error('resolveReview report update failed:', error.code, error.message)
       return { ok: false, error: 'Could not remove the report. Try again.' }

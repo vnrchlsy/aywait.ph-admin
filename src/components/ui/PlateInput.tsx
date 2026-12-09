@@ -7,7 +7,7 @@ export function PlateInput({ className = '', ...props }: InputHTMLAttributes<HTM
       autoComplete="off"
       spellCheck={false}
       {...props}
-      className={`block min-h-14 w-full min-w-0 rounded-xl border-[3px] border-plate-ink bg-plate px-4 text-center text-[clamp(1.5rem,9vw,2rem)] font-black uppercase tracking-wider text-plate-ink shadow-[0_4px_0_var(--c-blue)] placeholder:font-bold placeholder:text-plate-ink/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue ${className}`}
+      className={`block min-h-14 w-full min-w-0 border-[3px] border-line bg-plate px-4 text-center font-mono text-[clamp(1.5rem,9vw,2rem)] font-bold uppercase tracking-wider text-plate-ink shadow-hard placeholder:font-bold placeholder:text-plate-ink/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink ${className}`}
     />
   )
 }

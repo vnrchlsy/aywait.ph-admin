@@ -8,7 +8,7 @@ export type ActionResult = { ok: true } | { ok: false; error: string }
 
 async function moderate(
   id: string,
-  status: 'published' | 'rejected',
+  status: 'verified' | 'archived',
   note?: string,
 ): Promise<ActionResult> {
   const { userId } = await requireAdmin()
@@ -38,9 +38,9 @@ async function moderate(
 }
 
 export async function publishReport(id: string): Promise<ActionResult> {
-  return moderate(id, 'published')
+  return moderate(id, 'verified')
 }
 
 export async function rejectReport(id: string, note?: string): Promise<ActionResult> {
-  return moderate(id, 'rejected', note)
+  return moderate(id, 'archived', note)
 }

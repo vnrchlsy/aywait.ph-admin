@@ -1,19 +1,13 @@
-import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { publicSummaries, serviceRows, serviceHeaders, SUPABASE_URL } from './rest'
 
 function readEnv(file: string, key: string): string {
   const env = readFileSync(path.resolve(process.cwd(), file), 'utf8')
   const m = env.match(new RegExp(`^${key}=(.*)$`, 'm'))
   if (!m) throw new Error(`${key} not found in ${file}`)
   return m[1].trim().replace(/^["']|["']$/g, '')
-}
-
-const PUBLIC_SITE = 'http://localhost:3000'
-
-// React inserts <!-- --> between adjacent text nodes in SSR output; strip them so text matches.
-async function publicHtml(request: APIRequestContext, plate: string) {
-  return (await request.get(`${PUBLIC_SITE}/plate/${plate}`)).text().then((t) => t.replaceAll('<!-- -->', ''))
 }
 
 async function signIn(page: Page, email: string) {
@@ -32,7 +26,7 @@ test('moderator searches, edits and removes reports for ABC1234', async ({ page,
   // Empty search lists everything (6 fixtures), with status chips
   await expect(page.getByTestId('report-row').first()).toBeVisible()
   expect(await page.getByTestId('report-row').count()).toBeGreaterThanOrEqual(6)
-  await expect(page.getByTestId('report-row').filter({ hasText: 'published' }).first()).toBeVisible()
+  await expect(page.locator('[data-status="verified"]').first()).toBeVisible()
 
   // Search normalizes the plate
   await page.getByLabel('Search by plate').fill('abc 1234')
@@ -40,7 +34,8 @@ test('moderator searches, edits and removes reports for ABC1234', async ({ page,
   await expect(page).toHaveURL(/plate=abc(\+|%20)1234/)
   const rows = page.getByTestId('report-row')
   await expect(rows).toHaveCount(3)
-  await expect(rows.filter({ hasText: 'published' })).toHaveCount(3)
+  await expect(rows.locator('[data-status="verified"]')).toHaveCount(3)
+  await expect(rows.first().locator('[data-status="verified"]')).toHaveText(/VERIFIED/)
   await expect(rows.first()).toContainText('ABC 1234')
   await expect(rows.first()).toContainText('Move It')
 
@@ -52,7 +47,7 @@ test('moderator searches, edits and removes reports for ABC1234', async ({ page,
   await page.getByLabel('Summary').fill(newSummary)
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByRole('status')).toHaveText('Saved.')
-  await expect.poll(() => publicHtml(request, 'ABC1234')).toContain(newSummary)
+  await expect.poll(() => publicSummaries(request, 'ABC1234')).toContain(newSummary)
 
   // Validation error keeps the form
   await page.getByLabel('Summary').fill('')
@@ -65,22 +60,72 @@ test('moderator searches, edits and removes reports for ABC1234', async ({ page,
   await rows.filter({ hasText: 'Driver left the booked route' }).click()
   await expect(page.getByLabel('Summary')).toHaveValue(/Driver left the booked route/)
   await expect(page.getByLabel('Post link')).toHaveCount(0)
+  const reportId = page.url().split('/').pop()!
+  // An open dispute on this report must be closed by the removal.
+  const seed = await fetch(`${SUPABASE_URL}/rest/v1/review_requests`, {
+    method: 'POST',
+    headers: { ...serviceHeaders, Prefer: 'return=representation' },
+    body: JSON.stringify({ plate: 'ABC1234', report_id: reportId, reason: 'wrong_plate', contact_email: 'owner@example.com' }),
+  })
+  expect(seed.ok, await seed.clone().text()).toBe(true)
+  const [{ id: disputeId }] = (await seed.json()) as { id: string }[]
   await page.getByRole('button', { name: 'Remove…' }).click()
-  await page.getByLabel('Removal note').fill('Duplicate of another report')
+  await page.getByLabel('Note (the reporter may see this)').fill('Duplicate of another report')
   await page.getByRole('button', { name: 'Confirm remove' }).click()
   await expect(page.getByText('Admin note: Duplicate of another report')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Remove…' })).toHaveCount(0)
 
-  await expect.poll(() => publicHtml(request, 'ABC1234')).toContain('2 reports')
-  expect(await publicHtml(request, 'ABC1234')).not.toContain('Driver left the booked route')
+  await expect.poll(async () => (await publicSummaries(request, 'ABC1234')).length).toBe(2)
+  expect((await publicSummaries(request, 'ABC1234')).join()).not.toContain('Driver left the booked route')
+  const [removedReport] = await serviceRows(request, `reports?id=eq.${reportId}&select=status,contested_at,admin_note`)
+  expect(removedReport).toMatchObject({ status: 'archived', contested_at: null, admin_note: 'Duplicate of another report' })
+  const [dispute] = await serviceRows(request, `review_requests?id=eq.${disputeId}&select=status`)
+  expect(dispute.status).toBe('removed')
 
-  // Removed report stays listed, with its chip
+  // Archived report stays listed, with its chip
   await page.goto('/reports?plate=ABC1234')
   await expect(rows).toHaveCount(3)
-  await expect(rows.filter({ hasText: 'removed' })).toHaveCount(1)
+  await expect(rows.locator('[data-status="archived"]')).toHaveCount(1)
+  await expect(rows.locator('[data-status="archived"]')).toHaveText(/ARCHIVED/)
 
   // Unknown ids 404
   const res = await page.goto('/reports/00000000-0000-0000-0000-000000000000')
   await expect(page.getByText(/could not be found|not found/i).first()).toBeVisible()
   expect(res?.status()).toBeLessThan(500)
+})
+
+test('status filter lists only the chosen status', async ({ page, request }) => {
+  const [{ id: submitted_by }] = (await serviceRows(request, 'profiles?select=id&role=eq.passenger&limit=1')) as { id: string }[]
+  const ins = await fetch(`${SUPABASE_URL}/rest/v1/reports`, {
+    method: 'POST',
+    headers: { ...serviceHeaders, Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      plate: 'CNT9999',
+      plate_display: 'CNT 9999',
+      platform: 'grab',
+      incident_date: '2026-12-01',
+      categories: ['overcharging'],
+      summary: 'Seeded contested report for the status filter.',
+      status: 'contested',
+      source_type: 'verified_booking',
+      evidence_path: `${submitted_by}/contested.png`,
+      submitted_by,
+    }),
+  })
+  expect(ins.ok, await ins.clone().text()).toBe(true)
+
+  await signIn(page, 'admin@aywait.test')
+  await expect(page.getByRole('heading', { name: 'Queue' })).toBeVisible()
+  await page.goto('/reports?status=contested')
+  const rows = page.getByTestId('report-row')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('CNT 9999')
+  await expect(rows.locator('[data-status="contested"]')).toHaveText(/CONTESTED/)
+  await expect(page.getByRole('link', { name: 'contested', exact: true })).toHaveAttribute('aria-current', 'page')
+
+  await page.getByRole('link', { name: 'pending', exact: true }).click()
+  await expect(page).toHaveURL(/status=pending/)
+  await expect(rows.locator('[data-status]:not([data-status="pending"])')).toHaveCount(0)
+
+  await fetch(`${SUPABASE_URL}/rest/v1/reports?plate=eq.CNT9999`, { method: 'DELETE', headers: serviceHeaders })
 })

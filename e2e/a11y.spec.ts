@@ -37,7 +37,7 @@ let reportId = ''
 // Seed one pending report and one open review request so the item markup is scanned; removed afterwards
 // so the other specs see the fixtures they expect.
 test.beforeAll(async ({ request }) => {
-  const res = await request.get(`${SUPABASE_URL}/rest/v1/reports?plate=eq.XYZ5678&status=eq.published&limit=1`, { headers })
+  const res = await request.get(`${SUPABASE_URL}/rest/v1/reports?plate=eq.XYZ5678&status=eq.verified&limit=1`, { headers })
   const [base] = (await res.json()) as Record<string, unknown>[]
   const { id: _id, created_at: _c, ...clone } = base
   void _id

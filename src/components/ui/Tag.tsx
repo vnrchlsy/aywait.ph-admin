@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 export function Tag({ children, selected = false }: { children: ReactNode; selected?: boolean }) {
   return (
     <span
-      className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
-        selected ? 'bg-blue text-white dark:text-plate-ink' : 'bg-soft text-ink'
+      className={`inline-block border-2 border-line px-3 py-1 font-mono text-xs font-bold ${
+        selected ? 'bg-ink text-bg' : 'bg-soft text-ink'
       }`}
     >
       {children}

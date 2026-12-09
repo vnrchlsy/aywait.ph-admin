@@ -1,6 +1,7 @@
-import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { publicSummaries, serviceRows } from './rest'
 
 function readEnv(file: string, key: string): string {
   const env = readFileSync(path.resolve(process.cwd(), file), 'utf8')
@@ -11,18 +12,12 @@ function readEnv(file: string, key: string): string {
 
 const SUPABASE_URL = readEnv('.env.local', 'NEXT_PUBLIC_SUPABASE_URL')
 const SERVICE_KEY = readEnv('.env.local', 'SUPABASE_SERVICE_ROLE_KEY')
-const PUBLIC_SITE = 'http://localhost:3000'
 
 // 1x1 transparent PNG
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 )
-
-// React inserts <!-- --> between adjacent text nodes in SSR output; strip them so text matches.
-async function publicHtml(request: APIRequestContext, plate: string) {
-  return (await request.get(`${PUBLIC_SITE}/plate/${plate}`)).text().then((t) => t.replaceAll('<!-- -->', ''))
-}
 
 async function signIn(page: Page, email: string) {
   await page.goto('/login')
@@ -68,13 +63,20 @@ test('moderator publishes and rejects pending reports', async ({ page, request }
   expect(shot.ok()).toBe(true)
 
   // Not public before moderation
-  expect(await publicHtml(request, 'DEF4321')).toContain('No reports for this plate yet')
+  expect(await publicSummaries(request, 'DEF4321')).toHaveLength(0)
 
   // Publish DEF4321
   await def.getByRole('button', { name: 'Publish' }).click()
   await expect(page.getByRole('article').filter({ hasText: 'DEF 4321' })).toHaveCount(0)
   await expect(page.getByRole('article').filter({ hasText: 'GHI 7890' })).toBeVisible()
-  await expect.poll(() => publicHtml(request, 'DEF4321')).toContain('1 report')
+  await expect.poll(() => publicSummaries(request, 'DEF4321')).toHaveLength(1)
+  const [published] = await serviceRows(request, 'reports?plate=eq.DEF4321&select=status')
+  expect(published.status).toBe('verified')
+
+  // Reports list shows it as VERIFIED
+  await page.goto('/reports?plate=DEF4321')
+  await expect(page.locator('[data-status="verified"]')).toHaveText(/VERIFIED/)
+  await page.goto('/')
 
   // Reject GHI7890 with a note
   const note = 'Screenshot does not match the plate'
@@ -86,9 +88,20 @@ test('moderator publishes and rejects pending reports', async ({ page, request }
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
   })
   const [row] = await rowRes.json()
-  expect(row.status).toBe('rejected')
+  expect(row.status).toBe('archived')
   expect(row.admin_note).toBe(note)
   expect(row.reviewed_by).not.toBeNull()
   expect(row.reviewed_at).not.toBeNull()
-  expect(await publicHtml(request, 'GHI7890')).toContain('No reports for this plate yet')
+  expect(await publicSummaries(request, 'GHI7890')).toHaveLength(0)
+  await page.goto('/reports?plate=GHI7890')
+  await expect(page.locator('[data-status="archived"]')).toHaveText(/ARCHIVED/)
+})
+
+test('nav has Queue, Disputes, Reports, Add from post', async ({ page }) => {
+  await signIn(page, 'admin@aywait.test')
+  const nav = page.getByRole('navigation', { name: 'Admin' })
+  await expect(nav.getByRole('link', { name: /^Disputes/ })).toHaveAttribute('href', '/reviews')
+  await expect(nav.getByRole('link', { name: /^Queue/ })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Reports' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Add from post' })).toBeVisible()
 })

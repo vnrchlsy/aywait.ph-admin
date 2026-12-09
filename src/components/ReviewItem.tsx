@@ -43,7 +43,7 @@ export function ReviewItem({
   }
 
   return (
-    <article className="rounded-2xl border border-line bg-surface p-4">
+    <article className="border-[3px] border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2>
           <a
@@ -51,7 +51,7 @@ export function ReviewItem({
             target="_blank"
             rel="noopener noreferrer"
             aria-label={plate}
-            className="inline-block max-w-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue"
+            className="inline-block max-w-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
             <Plate value={plate} size="md" />
           </a>
@@ -59,13 +59,13 @@ export function ReviewItem({
         <span className="text-sm text-muted">{reasonLabel}</span>
       </div>
       {reportPlate && (
-        <p className="mt-2 rounded-xl border-[1.5px] border-line bg-soft p-2 text-sm font-bold text-ink">
+        <p className="mt-2 border-[3px] border-line bg-soft p-2 text-sm font-bold text-ink">
           <span aria-hidden="true">⚠ </span>
           Report is for {reportPlate}
         </p>
       )}
       {reportSummary && (
-        <p className="mt-2 rounded-xl bg-soft p-2 text-sm text-ink">
+        <p className="mt-2 bg-soft p-2 text-sm text-ink">
           <span className="font-medium">Reported: </span>
           {reportSummary}
         </p>
@@ -73,7 +73,7 @@ export function ReviewItem({
       <p className="mt-3 whitespace-pre-wrap">{message}</p>
       <p className="mt-3 text-sm text-muted">
         {mailto ? (
-          <a href={mailto} className="text-blue underline">
+          <a href={mailto} className="text-ink underline">
             {contactEmail}
           </a>
         ) : (
@@ -88,7 +88,7 @@ export function ReviewItem({
       {!hasReport && (
         <p className="mt-2 text-sm text-muted">
           No report is linked to this request.{' '}
-          <a href={`/reports?plate=${encodeURIComponent(plate)}`} className="text-blue underline">
+          <a href={`/reports?plate=${encodeURIComponent(plate)}`} className="text-ink underline">
             Find reports for {plate}
           </a>
         </p>
@@ -101,7 +101,7 @@ export function ReviewItem({
             onChange={(e) => setNote(e.target.value)}
             maxLength={500}
             rows={2}
-            className="mt-1 block min-h-11 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+            className="mt-1 block min-h-11 w-full border-[3px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           />
         </label>
         <Button variant="danger-quiet" disabled={pending} onClick={() => run('removed')}>
@@ -112,7 +112,7 @@ export function ReviewItem({
         </Button>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="mt-3 text-sm font-bold text-ink">
           {error}
         </p>
       )}

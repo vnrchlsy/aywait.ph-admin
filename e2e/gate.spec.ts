@@ -42,6 +42,6 @@ test('an admin sees the nav and the queue', async ({ page }) => {
   await expect(nav.getByRole('link', { name: /^Queue/ })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Add from post' })).toBeVisible()
   await expect(nav.getByRole('link', { name: /^Reports/ })).toBeVisible()
-  await expect(nav.getByRole('link', { name: /^Review requests/ })).toBeVisible()
+  await expect(nav.getByRole('link', { name: /^Disputes/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Queue' })).toBeVisible()
 })
