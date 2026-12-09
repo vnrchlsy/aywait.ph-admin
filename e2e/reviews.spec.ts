@@ -65,7 +65,8 @@ test('moderator resolves review requests as Removed and Kept', async ({ page, re
   await expect(items).toHaveCount(2)
 
   const first = items.filter({ hasText: 'This is not my plate' })
-  await expect(first.getByRole('link', { name: 'XYZ 5678' })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/XYZ5678`)
+  await expect(first.getByRole('link', { name: 'XYZ5678', exact: true })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/XYZ5678`)
+  await expect(first).not.toContainText('Report is for')
   await expect(first.getByRole('link', { name: 'owner-one@example.com' })).toHaveAttribute('href', 'mailto:owner-one@example.com')
   await expect(first).toContainText('Wrong plate')
 
@@ -99,4 +100,25 @@ test('moderator resolves review requests as Removed and Kept', async ({ page, re
   expect(kept.resolved_at).not.toBeNull()
   const reports = await rest(request, 'reports?plate=eq.XYZ5678&select=status')
   expect(reports.map((r) => r.status)).toEqual(['removed'])
+})
+
+test('request shows its own plate and warns when the linked report is for another plate', async ({ page, request }) => {
+  const [report] = await rest(request, 'reports?plate=eq.XYZ5678&select=id')
+  await insertRequest(request, {
+    plate: 'MIS123',
+    report_id: report.id,
+    reason: 'false_report',
+    message: 'Linked report is for a different plate.',
+    contact_email: 'owner-three@example.com',
+  })
+
+  await signIn(page, 'admin@aywait.test')
+  await expect(page.getByRole('heading', { name: 'Queue' })).toBeVisible()
+  await page.goto('/reviews')
+  const item = page.getByRole('article').filter({ hasText: 'Linked report is for a different plate.' })
+  await expect(item.getByRole('link', { name: 'MIS123', exact: true })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/MIS123`)
+  await expect(item).toContainText('Report is for XYZ 5678')
+
+  await item.getByRole('button', { name: 'Keep' }).click()
+  await expect(item).toHaveCount(0)
 })

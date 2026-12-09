@@ -7,7 +7,7 @@ import { resolveReview } from '@/app/(admin)/reviews/actions'
 export function ReviewItem({
   id,
   plate,
-  plateDisplay,
+  reportPlate,
   publicUrl,
   reasonLabel,
   message,
@@ -18,7 +18,8 @@ export function ReviewItem({
 }: {
   id: string
   plate: string
-  plateDisplay: string
+  /** Set when the linked report is for a different plate than the request. */
+  reportPlate: string | null
   publicUrl: string
   reasonLabel: string
   message: string
@@ -45,11 +46,16 @@ export function ReviewItem({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">
           <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
-            {plateDisplay}
+            {plate}
           </a>
         </h2>
         <span className="text-sm text-slate-600">{reasonLabel}</span>
       </div>
+      {reportPlate && (
+        <p className="mt-2 rounded border border-amber-500 bg-amber-50 p-2 text-sm font-medium text-amber-900">
+          Report is for {reportPlate}
+        </p>
+      )}
       {reportSummary && (
         <p className="mt-2 rounded bg-slate-50 p-2 text-sm text-slate-700">
           <span className="font-medium">Reported: </span>
@@ -75,7 +81,7 @@ export function ReviewItem({
         <p className="mt-2 text-sm text-slate-600">
           No report is linked to this request.{' '}
           <a href={`/reports?plate=${encodeURIComponent(plate)}`} className="text-blue-700 underline">
-            Find reports for {plateDisplay}
+            Find reports for {plate}
           </a>
         </p>
       )}

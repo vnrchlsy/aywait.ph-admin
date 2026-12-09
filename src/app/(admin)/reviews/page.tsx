@@ -32,11 +32,11 @@ async function ReviewList() {
   if (error) throw new Error('Could not load review requests')
 
   const reportIds = [...new Set((requests ?? []).flatMap((r) => (r.report_id ? [r.report_id] : [])))]
-  const summaries = new Map<string, { summary: string; plate_display: string }>()
+  const summaries = new Map<string, { summary: string; plate: string; plate_display: string }>()
   if (reportIds.length > 0) {
     const { data: reports, error: reportError } = await supabase
       .from('reports')
-      .select('id, summary, plate_display')
+      .select('id, summary, plate, plate_display')
       .in('id', reportIds)
     if (reportError) throw new Error('Could not load review requests')
     for (const r of reports ?? []) summaries.set(r.id, r)
@@ -55,7 +55,7 @@ async function ReviewList() {
             key={r.id}
             id={r.id}
             plate={r.plate}
-            plateDisplay={report?.plate_display ?? r.plate}
+            reportPlate={report && report.plate !== r.plate ? report.plate_display : null}
             publicUrl={`${base}/plate/${encodeURIComponent(r.plate)}`}
             reasonLabel={REASON_LABELS[r.reason]}
             message={r.message}
