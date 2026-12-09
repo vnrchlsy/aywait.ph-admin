@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { safeMailto } from '@/lib/email'
 import { resolveReview } from '@/app/(admin)/reviews/actions'
 
 export function ReviewItem({
@@ -26,6 +27,7 @@ export function ReviewItem({
   hasReport: boolean
   reportSummary: string | null
 }) {
+  const mailto = safeMailto(contactEmail)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -56,9 +58,15 @@ export function ReviewItem({
       )}
       <p className="mt-3 whitespace-pre-wrap">{message}</p>
       <p className="mt-3 text-sm text-slate-600">
-        <a href={`mailto:${contactEmail}`} className="text-blue-700 underline">
-          {contactEmail}
-        </a>{' '}
+        {mailto ? (
+          <a href={mailto} className="text-blue-700 underline">
+            {contactEmail}
+          </a>
+        ) : (
+          <span>
+            {contactEmail} <span className="text-slate-500">(unverified address)</span>
+          </span>
+        )}{' '}
         · Submitted{' '}
         <time dateTime={createdAt}>{new Date(createdAt).toISOString().replace('T', ' ').slice(0, 16)} UTC</time>
       </p>
@@ -66,7 +74,7 @@ export function ReviewItem({
       {!hasReport && (
         <p className="mt-2 text-sm text-slate-600">
           No report is linked to this request.{' '}
-          <a href={`/reports?plate=${plate}`} className="text-blue-700 underline">
+          <a href={`/reports?plate=${encodeURIComponent(plate)}`} className="text-blue-700 underline">
             Find reports for {plateDisplay}
           </a>
         </p>

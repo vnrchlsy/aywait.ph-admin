@@ -55,7 +55,7 @@ async function ReviewList() {
             id={r.id}
             plate={r.plate}
             plateDisplay={report?.plate_display ?? r.plate}
-            publicUrl={`${base}/plate/${r.plate}`}
+            publicUrl={`${base}/plate/${encodeURIComponent(r.plate)}`}
             reasonLabel={REASON_LABELS[r.reason]}
             message={r.message}
             contactEmail={r.contact_email}

@@ -30,8 +30,14 @@ export async function resolveReview(
     console.error('resolveReview load failed:', loadError.code, loadError.message)
     return { ok: false, error: 'Could not resolve the request. Try again.' }
   }
-  if (!request) return { ok: false, error: 'Request not found.' }
-  if (request.status !== 'open') return { ok: false, error: 'This request was already handled.' }
+  if (!request) {
+    revalidatePath('/reviews')
+    return { ok: false, error: 'Request not found.' }
+  }
+  if (request.status !== 'open') {
+    revalidatePath('/reviews')
+    return { ok: false, error: 'This request was already handled.' }
+  }
 
   // Remove the report first: if the request update then fails, the report stays removed (safe side).
   if (outcome === 'removed' && request.report_id) {
