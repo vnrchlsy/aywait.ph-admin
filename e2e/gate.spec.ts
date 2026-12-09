@@ -26,6 +26,14 @@ test('a passenger sees No access', async ({ page }) => {
   await signIn(page, 'passenger@aywait.test')
   await expect(page.getByRole('heading', { name: 'No access' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Admin' })).toHaveCount(0)
+  for (const name of ['Queue', 'Add from post', 'Reports', 'Review requests']) {
+    await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCount(0)
+  }
+  await expect(page.getByRole('heading', { name: 'Queue' })).toHaveCount(0)
+  const html = await page.content()
+  expect(html).not.toContain('Add from post')
+  expect(html).not.toContain('Review requests')
+  expect(html).not.toMatch(/<h1[^>]*>\s*Queue/)
 })
 
 test('an admin sees the nav and the queue', async ({ page }) => {
