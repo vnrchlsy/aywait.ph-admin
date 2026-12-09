@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { requireAdmin } from '@/lib/auth'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { normalizePlate } from '@/lib/plate'
-import { PLATFORM_LABELS, SOURCE_LABELS } from '@/lib/labels'
+import { PLATFORM_LABELS } from '@/lib/labels'
+import { Button, Plate, SourceLabel } from '@/components/ui'
 import { StatusChip } from '@/components/StatusChip'
 
 const PAGE_SIZE = 50
@@ -11,8 +12,8 @@ const PAGE_SIZE = 50
 export default function ReportsPage({ searchParams }: PageProps<'/reports'>) {
   return (
     <div>
-      <h1 className="text-2xl font-bold">Reports</h1>
-      <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
+      <h1 className="text-2xl font-black">Reports</h1>
+      <Suspense fallback={<p className="mt-6 text-muted">Loading…</p>}>
         <ReportList searchParams={searchParams} />
       </Suspense>
     </div>
@@ -49,12 +50,12 @@ async function ReportList({ searchParams }: { searchParams: PageProps<'/reports'
           autoComplete="off"
           placeholder="Search by plate"
           defaultValue={rawPlate}
-          className="w-full rounded border border-slate-300 p-2"
+          className="block min-h-11 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
         />
       </label>
-      <button type="submit" className="rounded bg-navy px-4 py-2 text-white hover:opacity-90">
+      <Button type="submit" variant="primary">
         Search
-      </button>
+      </Button>
     </form>
   )
 
@@ -62,7 +63,7 @@ async function ReportList({ searchParams }: { searchParams: PageProps<'/reports'
     return (
       <>
         {search}
-        <p className="mt-6 text-slate-600">Enter a valid plate number</p>
+        <p className="mt-6 text-muted">Enter a valid plate number</p>
       </>
     )
   }
@@ -80,26 +81,27 @@ async function ReportList({ searchParams }: { searchParams: PageProps<'/reports'
 
   const rows = (data ?? []).slice(0, PAGE_SIZE)
   const hasNext = (data ?? []).length > PAGE_SIZE
-  const linkClass = 'rounded border border-slate-300 px-3 py-1 hover:bg-slate-50'
+  const linkClass =
+    'inline-flex min-h-11 items-center rounded-xl border-[1.5px] border-line px-4 font-bold text-ink hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
 
   return (
     <>
       {search}
       {rows.length === 0 ? (
-        <p className="mt-6 text-slate-600">No reports found</p>
+        <p className="mt-6 text-muted">No reports found</p>
       ) : (
-        <ul className="mt-4 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
           {rows.map((r) => (
             <li key={r.id} data-testid="report-row">
-              <Link href={`/reports/${r.id}`} className="block p-3 hover:bg-slate-50">
+              <Link href={`/reports/${r.id}`} className="block p-3 hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="font-bold">{r.plate_display}</span>
-                  <span className="text-sm text-slate-600">{PLATFORM_LABELS[r.platform]}</span>
-                  <span className="text-sm text-slate-600">{SOURCE_LABELS[r.source_type]}</span>
-                  <span className="text-sm text-slate-600">{r.incident_date}</span>
+                  <Plate value={r.plate_display} size="sm" />
+                  <span className="text-sm text-muted">{PLATFORM_LABELS[r.platform]}</span>
+                  <SourceLabel source={r.source_type} />
+                  <span className="text-sm text-muted">{r.incident_date}</span>
                   <StatusChip status={r.status} />
                 </div>
-                <p className="mt-1 text-sm text-slate-700">
+                <p className="mt-1 text-sm text-ink">
                   {r.summary.length > 120 ? `${r.summary.slice(0, 120)}…` : r.summary}
                 </p>
               </Link>
@@ -114,7 +116,7 @@ async function ReportList({ searchParams }: { searchParams: PageProps<'/reports'
               Prev
             </Link>
           )}
-          <span className="text-slate-600">Page {pageNum}</span>
+          <span className="text-muted">Page {pageNum}</span>
           {hasNext && (
             <Link href={href(rawPlate, pageNum + 1)} className={linkClass}>
               Next

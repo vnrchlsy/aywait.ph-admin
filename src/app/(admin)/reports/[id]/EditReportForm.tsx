@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { Button } from '@/components/ui'
 import { updateReport } from '../actions'
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '@/lib/labels'
 import { SOURCE_SITES, SOURCE_SITE_LABELS, manilaToday } from '@/lib/schemas'
@@ -8,7 +9,8 @@ import type { Database } from '@/lib/database.types'
 
 type Report = Database['public']['Tables']['reports']['Row']
 
-const input = 'mt-1 w-full rounded border border-slate-300 p-2'
+const input =
+  'mt-1 block min-h-11 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
 
 export function EditReportForm({ report }: { report: Report }) {
   const [error, setError] = useState<{ message: string; field?: string } | null>(null)
@@ -64,12 +66,12 @@ export function EditReportForm({ report }: { report: Report }) {
           ))}
         </select>
       </label>
-      <div className="flex gap-4">
-        <label className="block flex-1 text-sm">
+      <div className="flex flex-wrap gap-4">
+        <label className="block min-w-40 flex-1 text-sm">
           Date
           <input name="incidentDate" type="date" min="2020-01-01" max={manilaToday()} defaultValue={report.incident_date} aria-invalid={invalid('incidentDate')} className={input} />
         </label>
-        <label className="block flex-1 text-sm">
+        <label className="block min-w-40 flex-1 text-sm">
           Time (optional)
           <input name="incidentTime" type="time" defaultValue={report.incident_time?.slice(0, 5) ?? ''} aria-invalid={invalid('incidentTime')} className={input} />
         </label>
@@ -79,11 +81,11 @@ export function EditReportForm({ report }: { report: Report }) {
         <input name="area" type="text" maxLength={80} defaultValue={report.area ?? ''} aria-invalid={invalid('area')} className={input} />
       </label>
       <fieldset className="text-sm">
-        <legend>Categories</legend>
+        <legend className="font-bold">Categories</legend>
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
           {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-            <label key={value} className="flex items-center gap-2">
-              <input type="checkbox" name="categories" value={value} defaultChecked={report.categories.includes(value as Report['categories'][number])} />
+            <label key={value} className="flex min-h-11 items-center gap-2">
+              <input className="size-5 accent-blue" type="checkbox" name="categories" value={value} defaultChecked={report.categories.includes(value as Report['categories'][number])} />
               {label}
             </label>
           ))}
@@ -95,18 +97,18 @@ export function EditReportForm({ report }: { report: Report }) {
       </label>
 
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {error.message}
         </p>
       )}
       {saved && (
-        <p role="status" className="text-sm text-green-800">
+        <p role="status" className="text-sm font-bold text-ink">
           Saved.
         </p>
       )}
-      <button type="submit" disabled={pending} className="rounded bg-navy px-4 py-2 text-white hover:opacity-90 disabled:opacity-50">
+      <Button type="submit" variant="primary" disabled={pending}>
         {pending ? 'Saving…' : 'Save changes'}
-      </button>
+      </Button>
     </form>
   )
 }
