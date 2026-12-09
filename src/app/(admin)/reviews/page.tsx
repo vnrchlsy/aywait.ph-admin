@@ -4,9 +4,10 @@ import { publicEnv } from '@/lib/env'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { ReviewItem } from '@/components/ReviewItem'
 
+// Same labels as the public site's review form.
 const REASON_LABELS = {
   wrong_plate: 'Wrong plate',
-  false_report: 'False report',
+  false_report: 'The report is false',
   other: 'Other',
 } as const
 

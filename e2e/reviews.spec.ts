@@ -118,6 +118,7 @@ test('request shows its own plate and warns when the linked report is for anothe
   const item = page.getByRole('article').filter({ hasText: 'Linked report is for a different plate.' })
   await expect(item.getByRole('link', { name: 'MIS123', exact: true })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/MIS123`)
   await expect(item).toContainText('Report is for XYZ 5678')
+  await expect(item).toContainText('The report is false')
 
   await item.getByRole('button', { name: 'Keep' }).click()
   await expect(item).toHaveCount(0)
