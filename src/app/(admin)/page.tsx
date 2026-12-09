@@ -1,8 +1,20 @@
+import { Suspense } from 'react'
 import { requireAdmin } from '@/lib/auth'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { QueueItem } from '@/components/QueueItem'
 
-export default async function QueuePage() {
+export default function QueuePage() {
+  return (
+    <div>
+      <h1 className="text-2xl font-bold">Queue</h1>
+      <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
+        <QueueList />
+      </Suspense>
+    </div>
+  )
+}
+
+async function QueueList() {
   await requireAdmin()
   const supabase = await createServerSupabase()
   const { data: reports, error } = await supabase
@@ -23,18 +35,13 @@ export default async function QueuePage() {
     }),
   )
 
-  return (
-    <div>
-      <h1 className="text-2xl font-bold">Queue</h1>
-      {items.length === 0 ? (
-        <p className="mt-6 text-slate-600">No reports waiting for review</p>
-      ) : (
-        <div className="mt-4 space-y-4">
-          {items.map(({ report, screenshotUrl }) => (
-            <QueueItem key={report.id} report={report} screenshotUrl={screenshotUrl} />
-          ))}
-        </div>
-      )}
+  return items.length === 0 ? (
+    <p className="mt-6 text-slate-600">No reports waiting for review</p>
+  ) : (
+    <div className="mt-4 space-y-4">
+      {items.map(({ report, screenshotUrl }) => (
+        <QueueItem key={report.id} report={report} screenshotUrl={screenshotUrl} />
+      ))}
     </div>
   )
 }

@@ -12,7 +12,8 @@ async function moderate(
   note?: string,
 ): Promise<ActionResult> {
   const { userId } = await requireAdmin()
-  const adminNote = note?.trim().slice(0, 500) || null
+  if (typeof id !== 'string' || !id) return { ok: false, error: 'Invalid request.' }
+  const adminNote = typeof note === 'string' ? note.trim().slice(0, 500) || null : null
 
   const supabase = await createServerSupabase()
   const { data, error } = await supabase
@@ -28,10 +29,11 @@ async function moderate(
     .select('id')
 
   if (error) return { ok: false, error: 'Could not update the report. Try again.' }
-  if (!data || data.length === 0) return { ok: false, error: 'This report was already handled.' }
-
+  // Revalidate even when nothing changed, so a stale item drops out of the queue.
   revalidatePath('/')
   revalidatePath('/', 'layout')
+
+  if (!data || data.length === 0) return { ok: false, error: 'This report was already handled.' }
   return { ok: true }
 }
 

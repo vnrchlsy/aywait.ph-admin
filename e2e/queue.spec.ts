@@ -77,9 +77,18 @@ test('moderator publishes and rejects pending reports', async ({ page, request }
   await expect.poll(() => publicHtml(request, 'DEF4321')).toContain('1 report')
 
   // Reject GHI7890 with a note
-  await ghi.getByLabel('Note').fill('Screenshot does not match the plate')
+  const note = 'Screenshot does not match the plate'
+  await ghi.getByLabel('Note').fill(note)
   await ghi.getByRole('button', { name: 'Reject' }).click()
   await expect(page.getByRole('article').filter({ hasText: 'GHI 7890' })).toHaveCount(0)
   await expect(page.getByText('No reports waiting for review')).toBeVisible()
+  const rowRes = await request.get(`${SUPABASE_URL}/rest/v1/reports?plate=eq.GHI7890&select=status,admin_note,reviewed_by,reviewed_at`, {
+    headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+  })
+  const [row] = await rowRes.json()
+  expect(row.status).toBe('rejected')
+  expect(row.admin_note).toBe(note)
+  expect(row.reviewed_by).not.toBeNull()
+  expect(row.reviewed_at).not.toBeNull()
   expect(await publicHtml(request, 'GHI7890')).toContain('No reports for this plate yet')
 })
