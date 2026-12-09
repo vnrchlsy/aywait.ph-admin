@@ -1,3 +1,70 @@
-export default function Page() {
-  return <h1 className="text-2xl font-bold">Review requests — coming soon</h1>
+import { Suspense } from 'react'
+import { requireAdmin } from '@/lib/auth'
+import { createServerSupabase } from '@/lib/supabase/server'
+import { ReviewItem } from '@/components/ReviewItem'
+
+const REASON_LABELS = {
+  wrong_plate: 'Wrong plate',
+  false_report: 'False report',
+  other: 'Other',
+} as const
+
+export default function ReviewsPage() {
+  return (
+    <div>
+      <h1 className="text-2xl font-bold">Review requests</h1>
+      <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
+        <ReviewList />
+      </Suspense>
+    </div>
+  )
+}
+
+async function ReviewList() {
+  await requireAdmin()
+  const supabase = await createServerSupabase()
+  const { data: requests, error } = await supabase
+    .from('review_requests')
+    .select('*')
+    .eq('status', 'open')
+    .order('created_at', { ascending: true })
+  if (error) throw new Error('Could not load review requests')
+
+  const reportIds = [...new Set((requests ?? []).flatMap((r) => (r.report_id ? [r.report_id] : [])))]
+  const summaries = new Map<string, { summary: string; plate_display: string }>()
+  if (reportIds.length > 0) {
+    const { data: reports, error: reportError } = await supabase
+      .from('reports')
+      .select('id, summary, plate_display')
+      .in('id', reportIds)
+    if (reportError) throw new Error('Could not load review requests')
+    for (const r of reports ?? []) summaries.set(r.id, r)
+  }
+
+  if (!requests || requests.length === 0) {
+    return <p className="mt-6 text-slate-600">No open review requests</p>
+  }
+  const base = process.env.NEXT_PUBLIC_PUBLIC_SITE_URL ?? ''
+  return (
+    <div className="mt-4 space-y-4">
+      {requests.map((r) => {
+        const report = r.report_id ? summaries.get(r.report_id) : undefined
+        return (
+          <ReviewItem
+            key={r.id}
+            id={r.id}
+            plate={r.plate}
+            plateDisplay={report?.plate_display ?? r.plate}
+            publicUrl={`${base}/plate/${r.plate}`}
+            reasonLabel={REASON_LABELS[r.reason]}
+            message={r.message}
+            contactEmail={r.contact_email}
+            createdAt={r.created_at}
+            hasReport={!!r.report_id}
+            reportSummary={report?.summary ?? null}
+          />
+        )
+      })}
+    </div>
+  )
 }
