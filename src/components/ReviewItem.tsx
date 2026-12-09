@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { Button, Plate } from '@/components/ui'
 import { safeMailto } from '@/lib/email'
 import { resolveReview } from '@/app/(admin)/reviews/actions'
 
@@ -42,35 +43,42 @@ export function ReviewItem({
   }
 
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold">
-          <a href={publicUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">
-            {plate}
+    <article className="rounded-2xl border border-line bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>
+          <a
+            href={publicUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={plate}
+            className="inline-block max-w-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue"
+          >
+            <Plate value={plate} size="md" />
           </a>
         </h2>
-        <span className="text-sm text-slate-600">{reasonLabel}</span>
+        <span className="text-sm text-muted">{reasonLabel}</span>
       </div>
       {reportPlate && (
-        <p className="mt-2 rounded border border-amber-500 bg-amber-50 p-2 text-sm font-medium text-amber-900">
+        <p className="mt-2 rounded-xl border-[1.5px] border-line bg-soft p-2 text-sm font-bold text-ink">
+          <span aria-hidden="true">⚠ </span>
           Report is for {reportPlate}
         </p>
       )}
       {reportSummary && (
-        <p className="mt-2 rounded bg-slate-50 p-2 text-sm text-slate-700">
+        <p className="mt-2 rounded-xl bg-soft p-2 text-sm text-ink">
           <span className="font-medium">Reported: </span>
           {reportSummary}
         </p>
       )}
       <p className="mt-3 whitespace-pre-wrap">{message}</p>
-      <p className="mt-3 text-sm text-slate-600">
+      <p className="mt-3 text-sm text-muted">
         {mailto ? (
-          <a href={mailto} className="text-blue-700 underline">
+          <a href={mailto} className="text-blue underline">
             {contactEmail}
           </a>
         ) : (
           <span>
-            {contactEmail} <span className="text-slate-500">(unverified address)</span>
+            {contactEmail} <span className="text-muted">(unverified address)</span>
           </span>
         )}{' '}
         · Submitted{' '}
@@ -78,43 +86,33 @@ export function ReviewItem({
       </p>
 
       {!hasReport && (
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-muted">
           No report is linked to this request.{' '}
-          <a href={`/reports?plate=${encodeURIComponent(plate)}`} className="text-blue-700 underline">
+          <a href={`/reports?plate=${encodeURIComponent(plate)}`} className="text-blue underline">
             Find reports for {plate}
           </a>
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="flex-1 text-sm">
-          <span className="block text-slate-600">Note (optional)</span>
+          <span className="block text-muted">Note (optional)</span>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={500}
             rows={2}
-            className="mt-1 w-full rounded border border-slate-300 p-2"
+            className="mt-1 block min-h-11 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
           />
         </label>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => run('removed')}
-          className="rounded border border-red-600 px-4 py-2 text-red-700 hover:bg-red-50 disabled:opacity-50"
-        >
+        <Button variant="danger-quiet" disabled={pending} onClick={() => run('removed')}>
           Remove
-        </button>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => run('kept')}
-          className="rounded bg-navy px-4 py-2 text-white hover:opacity-90 disabled:opacity-50"
-        >
+        </Button>
+        <Button variant="primary" disabled={pending} onClick={() => run('kept')}>
           Keep
-        </button>
+        </Button>
       </div>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-700">
+        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
           {error}
         </p>
       )}

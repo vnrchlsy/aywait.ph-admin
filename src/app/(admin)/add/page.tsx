@@ -1,12 +1,14 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { Button } from '@/components/ui'
 import { addReportFromPost } from './actions'
 import { publicEnv } from '@/lib/env'
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '@/lib/labels'
 import { SOURCE_SITES, SOURCE_SITE_LABELS, manilaToday, type PostReportInput } from '@/lib/schemas'
 
-const input = 'mt-1 w-full rounded border border-slate-300 p-2'
+const input =
+  'mt-1 block min-h-11 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
 
 export default function Page() {
   const [sourceSite, setSourceSite] = useState<PostReportInput['sourceSite']>('facebook')
@@ -36,15 +38,15 @@ export default function Page() {
 
   return (
     <div className="max-w-xl">
-      <h1 className="text-2xl font-bold">Add from post</h1>
-      <p className="mt-1 text-sm text-slate-600">
+      <h1 className="text-2xl font-black">Add from post</h1>
+      <p className="mt-1 text-sm text-muted">
         Goes live immediately, labeled &ldquo;From a public post&rdquo; with a link to the original.
       </p>
 
       {added && (
-        <p role="status" className="mt-4 rounded border border-green-600 bg-green-50 p-3 text-green-800">
+        <p role="status" className="mt-4 rounded-xl border-[1.5px] border-line bg-soft p-3 text-ink">
           Added.{' '}
-          <a href={publicUrl(added)} target="_blank" rel="noopener noreferrer" className="underline">
+          <a href={publicUrl(added)} target="_blank" rel="noopener noreferrer" className="text-blue underline">
             View plate
           </a>
         </p>
@@ -88,12 +90,12 @@ export default function Page() {
             ))}
           </select>
         </label>
-        <div className="flex gap-4">
-          <label className="block flex-1 text-sm">
+        <div className="flex flex-wrap gap-4">
+          <label className="block min-w-40 flex-1 text-sm">
             Date
             <input name="incidentDate" type="date" min="2020-01-01" max={manilaToday()} aria-invalid={invalid('incidentDate')} className={input} />
           </label>
-          <label className="block flex-1 text-sm">
+          <label className="block min-w-40 flex-1 text-sm">
             Time (optional)
             <input name="incidentTime" type="time" aria-invalid={invalid('incidentTime')} className={input} />
           </label>
@@ -103,11 +105,11 @@ export default function Page() {
           <input name="area" type="text" maxLength={80} aria-invalid={invalid('area')} className={input} />
         </label>
         <fieldset className="text-sm">
-          <legend>Categories</legend>
+          <legend className="font-bold">Categories</legend>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-              <label key={value} className="flex items-center gap-2">
-                <input type="checkbox" name="categories" value={value} />
+              <label key={value} className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" name="categories" value={value} className="size-5 accent-blue" />
                 {label}
               </label>
             ))}
@@ -119,13 +121,13 @@ export default function Page() {
         </label>
 
         {error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
             {error.message}
           </p>
         )}
-        <button type="submit" disabled={pending} className="rounded bg-navy px-4 py-2 text-white hover:opacity-90 disabled:opacity-50">
+        <Button type="submit" variant="primary" disabled={pending}>
           {pending ? 'Adding…' : 'Add report'}
-        </button>
+        </Button>
       </form>
     </div>
   )

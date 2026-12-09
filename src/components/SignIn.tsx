@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Button } from '@/components/ui'
 import { publicEnv } from '@/lib/env'
 import { createBrowserSupabase } from '@/lib/supabase/client'
 
@@ -38,31 +39,27 @@ export default function SignIn({ next = '/' }: { next?: string }) {
 
   return (
     <div className="space-y-4">
-      <button
-        type="button"
-        onClick={google}
-        className="w-full rounded-lg bg-amber-500 px-4 py-3 font-semibold text-slate-900 hover:bg-amber-400"
-      >
+      <Button type="button" variant="primary" onClick={google} className="w-full">
         Continue with Google
-      </button>
+      </Button>
       {devLogin && (
-        <form onSubmit={dev} className="space-y-2 rounded-lg border border-dashed border-slate-300 p-3">
-          <h2 className="text-sm font-semibold text-slate-700">Dev sign-in</h2>
+        <form onSubmit={dev} className="space-y-2 rounded-lg border border-dashed border-line p-3">
+          <h2 className="text-sm font-bold text-muted">Dev sign-in</h2>
           <label className="block text-sm">
             Email
-            <input name="email" type="email" required className="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
+            <input name="email" type="email" required className="mt-1 w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink" />
           </label>
           <label className="block text-sm">
             Password
-            <input name="password" type="password" required className="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
+            <input name="password" type="password" required className="mt-1 w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink" />
           </label>
-          <button type="submit" disabled={busy} className="rounded bg-slate-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
+          <Button type="submit" variant="primary" disabled={busy}>
             Sign in
-          </button>
+          </Button>
         </form>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {error}
         </p>
       )}

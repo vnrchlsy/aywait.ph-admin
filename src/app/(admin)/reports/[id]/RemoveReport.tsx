@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { Button } from '@/components/ui'
 import { removeReport } from '../actions'
 
 export function RemoveReport({ id }: { id: string }) {
@@ -18,19 +19,15 @@ export function RemoveReport({ id }: { id: string }) {
   }
 
   return (
-    <section className="mt-10 border-t border-slate-200 pt-4">
-      <h2 className="font-bold">Remove report</h2>
-      <p className="mt-1 text-sm text-slate-600">
+    <section className="mt-10 border-t border-line pt-4">
+      <h2 className="font-black">Remove report</h2>
+      <p className="mt-1 text-sm text-muted">
         Hides it from the public site. The record is kept.
       </p>
       {!open ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="mt-3 rounded border border-red-600 px-4 py-2 text-red-700 hover:bg-red-50"
-        >
+        <Button variant="danger-quiet" className="mt-3" onClick={() => setOpen(true)}>
           Remove…
-        </button>
+        </Button>
       ) : (
         <div className="mt-3 space-y-3">
           <label className="block text-sm">
@@ -40,31 +37,21 @@ export function RemoveReport({ id }: { id: string }) {
               onChange={(e) => setNote(e.target.value)}
               maxLength={500}
               rows={2}
-              className="mt-1 w-full rounded border border-slate-300 p-2"
+              className="mt-1 block min-h-11 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
             />
           </label>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              disabled={pending}
-              onClick={confirm}
-              className="rounded bg-red-700 px-4 py-2 text-white hover:opacity-90 disabled:opacity-50"
-            >
+          <div className="flex flex-wrap gap-3">
+            <Button variant="danger-quiet" disabled={pending} onClick={confirm}>
               {pending ? 'Removing…' : 'Confirm remove'}
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => setOpen(false)}
-              className="rounded border border-slate-300 px-4 py-2 hover:bg-slate-50"
-            >
+            </Button>
+            <Button variant="ghost" disabled={pending} onClick={() => setOpen(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-700">
+        <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">
           {error}
         </p>
       )}

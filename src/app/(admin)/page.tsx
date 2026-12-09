@@ -6,8 +6,8 @@ import { QueueItem } from '@/components/QueueItem'
 export default function QueuePage() {
   return (
     <div>
-      <h1 className="text-2xl font-bold">Queue</h1>
-      <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
+      <h1 className="text-2xl font-black">Queue</h1>
+      <Suspense fallback={<p className="mt-6 text-muted">Loading…</p>}>
         <QueueList />
       </Suspense>
     </div>
@@ -36,7 +36,7 @@ async function QueueList() {
   )
 
   return items.length === 0 ? (
-    <p className="mt-6 text-slate-600">No reports waiting for review</p>
+    <p className="mt-6 text-muted">No reports waiting for review</p>
   ) : (
     <div className="mt-4 space-y-4">
       {items.map(({ report, screenshotUrl }) => (

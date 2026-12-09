@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/auth'
 import { createServerSupabase } from '@/lib/supabase/server'
-import { SOURCE_LABELS } from '@/lib/labels'
+import { SourceLabel } from '@/components/ui'
 import { StatusChip } from '@/components/StatusChip'
 import { EditReportForm } from './EditReportForm'
 import { RemoveReport } from './RemoveReport'
@@ -14,12 +14,12 @@ export default function ReportPage({ params }: PageProps<'/reports/[id]'>) {
   return (
     <div>
       <p className="text-sm">
-        <Link href="/reports" className="text-blue-700 underline">
+        <Link href="/reports" className="inline-flex min-h-11 items-center text-blue underline">
           All reports
         </Link>
       </p>
-      <h1 className="mt-2 text-2xl font-bold">Report</h1>
-      <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
+      <h1 className="text-2xl font-black">Report</h1>
+      <Suspense fallback={<p className="mt-6 text-muted">Loading…</p>}>
         <ReportDetail params={params} />
       </Suspense>
     </div>
@@ -38,13 +38,13 @@ async function ReportDetail({ params }: { params: PageProps<'/reports/[id]'>['pa
 
   return (
     <div className="mt-2 max-w-xl">
-      <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+      <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
         <StatusChip status={report.status} />
-        <span>{SOURCE_LABELS[report.source_type]}</span>
+        <SourceLabel source={report.source_type} />
       </p>
       {report.admin_note && (
-        <p className="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-          <span className="font-medium">Admin note:</span> {report.admin_note}
+        <p className="mt-3 rounded-xl border border-line bg-soft p-3 text-sm text-ink">
+          <span className="font-bold">Admin note:</span> {report.admin_note}
         </p>
       )}
       <EditReportForm report={report} />

@@ -1,12 +1,62 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: light dark;
+  --c-bg: #f1f3f6;
+  --c-surface: #ffffff;
+  --c-line: #d9dfe8;
+  --c-ink: #0f1e36;
+  --c-muted: #5b6676;
+  --c-soft: #e1e6ee;
+  --c-navy: #0f1e36;
+  --c-blue: #2563eb;
+  --c-sun: #ffc93c;
+  --c-plate: #ffffff;
+  --c-plate-ink: #0f1e36;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-bg: #0f172a;
+    --c-surface: #1e293b;
+    --c-line: #334155;
+    --c-ink: #e2e8f0;
+    --c-muted: #94a3b8;
+    --c-soft: #1e293b;
+    --c-navy: #1e293b;
+    --c-blue: #60a5fa;
+    --c-sun: #ffc93c;
+    --c-plate: #f8fafc;
+    --c-plate-ink: #0f172a;
+  }
+}
+
 @theme inline {
-  --color-navy: #0f172a;
-  --color-amber: #f5b82e;
-  --font-sans: var(--font-geist-sans);
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-soft: var(--c-soft);
+  --color-navy: var(--c-navy);
+  --color-blue: var(--c-blue);
+  --color-sun: var(--c-sun);
+  --color-plate: var(--c-plate);
+  --color-plate-ink: var(--c-plate-ink);
+  --font-sans: var(--font-archivo);
 }
 
 body {
-  background: #f8fafc;
-  color: #0f172a;
+  background: var(--c-bg);
+  color: var(--c-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

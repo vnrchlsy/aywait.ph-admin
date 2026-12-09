@@ -14,8 +14,8 @@ const REASON_LABELS = {
 export default function ReviewsPage() {
   return (
     <div>
-      <h1 className="text-2xl font-bold">Review requests</h1>
-      <Suspense fallback={<p className="mt-6 text-slate-600">Loading…</p>}>
+      <h1 className="text-2xl font-black">Review requests</h1>
+      <Suspense fallback={<p className="mt-6 text-muted">Loading…</p>}>
         <ReviewList />
       </Suspense>
     </div>
@@ -44,7 +44,7 @@ async function ReviewList() {
   }
 
   if (!requests || requests.length === 0) {
-    return <p className="mt-6 text-slate-600">No open review requests</p>
+    return <p className="mt-6 text-muted">No open review requests</p>
   }
   const base = publicEnv().publicSiteUrl
   return (
