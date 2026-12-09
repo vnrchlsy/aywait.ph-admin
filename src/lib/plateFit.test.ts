@@ -5,7 +5,7 @@ describe('plateFontScale', () => {
   it('is 1 for 8 characters or fewer', () => {
     expect(plateFontScale('ABC1234')).toBe(1)
   })
-  it('ignores spaces', () => {
+  it('barely counts spaces', () => {
     expect(plateFontScale('ABC 1234')).toBe(1)
   })
   it('is 0.72 at 12 characters', () => {
@@ -15,5 +15,12 @@ describe('plateFontScale', () => {
     const s = plateFontScale('ABCD12345')
     expect(s).toBeGreaterThan(0.72)
     expect(s).toBeLessThan(1)
+  })
+  it('counts spaces at partial weight', () => {
+    expect(plateFontScale('ABCD 1234')).toBeLessThan(1)
+  })
+  it('treats wide glyphs (W, M) as wider', () => {
+    expect(plateFontScale('WWWWWWWW')).toBeLessThan(plateFontScale('ABCD1234'))
+    expect(plateFontScale('WWWWWWWW')).toBeGreaterThanOrEqual(0.72)
   })
 })

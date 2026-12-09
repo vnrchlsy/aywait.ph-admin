@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/auth'
 import { createServerSupabase } from '@/lib/supabase/server'
-import { SOURCE_LABELS } from '@/lib/labels'
+import { SourceLabel } from '@/components/ui'
 import { StatusChip } from '@/components/StatusChip'
 import { EditReportForm } from './EditReportForm'
 import { RemoveReport } from './RemoveReport'
@@ -40,7 +40,7 @@ async function ReportDetail({ params }: { params: PageProps<'/reports/[id]'>['pa
     <div className="mt-2 max-w-xl">
       <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
         <StatusChip status={report.status} />
-        <span>{SOURCE_LABELS[report.source_type]}</span>
+        <SourceLabel source={report.source_type} />
       </p>
       {report.admin_note && (
         <p className="mt-3 rounded-xl border border-line bg-soft p-3 text-sm text-ink">

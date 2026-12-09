@@ -59,7 +59,7 @@ export default function SignIn({ next = '/' }: { next?: string }) {
         </form>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
           {error}
         </p>
       )}

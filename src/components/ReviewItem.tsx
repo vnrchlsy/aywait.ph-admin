@@ -60,6 +60,7 @@ export function ReviewItem({
       </div>
       {reportPlate && (
         <p className="mt-2 rounded-xl border-[1.5px] border-line bg-soft p-2 text-sm font-bold text-ink">
+          <span aria-hidden="true">⚠ </span>
           Report is for {reportPlate}
         </p>
       )}
