@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { requireAdmin } from '@/lib/auth'
+import { publicEnv } from '@/lib/env'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { ReviewItem } from '@/components/ReviewItem'
 
@@ -44,7 +45,7 @@ async function ReviewList() {
   if (!requests || requests.length === 0) {
     return <p className="mt-6 text-slate-600">No open review requests</p>
   }
-  const base = process.env.NEXT_PUBLIC_PUBLIC_SITE_URL ?? ''
+  const base = publicEnv().publicSiteUrl
   return (
     <div className="mt-4 space-y-4">
       {requests.map((r) => {

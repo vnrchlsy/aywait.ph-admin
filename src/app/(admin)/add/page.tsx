@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { addReportFromPost } from './actions'
+import { publicEnv } from '@/lib/env'
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '@/lib/labels'
 import { SOURCE_SITES, SOURCE_SITE_LABELS, manilaToday, type PostReportInput } from '@/lib/schemas'
 
@@ -30,7 +31,7 @@ export default function Page() {
     })
   }
 
-  const publicUrl = (plate: string) => `${process.env.NEXT_PUBLIC_PUBLIC_SITE_URL}/plate/${plate}`
+  const publicUrl = (plate: string) => `${publicEnv().publicSiteUrl}/plate/${plate}`
   const invalid = (field: string) => error?.field === field
 
   return (

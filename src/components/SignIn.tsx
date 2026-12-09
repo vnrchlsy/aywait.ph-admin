@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { publicEnv } from '@/lib/env'
 import { createBrowserSupabase } from '@/lib/supabase/client'
 
 export default function SignIn({ next = '/' }: { next?: string }) {
@@ -10,7 +11,7 @@ export default function SignIn({ next = '/' }: { next?: string }) {
 
   async function google() {
     setError(undefined)
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin
+    const { siteUrl } = publicEnv()
     const { error } = await createBrowserSupabase().auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(next)}` },
