@@ -38,7 +38,7 @@ function isHttpsUrl(v: string): boolean {
   }
 }
 
-export const postReportSchema = z.object({
+const sourceFieldsShape = {
   sourceSite: z.enum(SOURCE_SITES, { error: 'Choose the site the post is on' }),
   sourceUrl: z
     .string({ error: 'Enter the post link' })
@@ -46,6 +46,10 @@ export const postReportSchema = z.object({
     .min(1, { error: 'Enter the post link' })
     .max(500, { error: 'Link must be 500 characters or fewer' })
     .refine(isHttpsUrl, { error: 'Enter a valid https:// link' }),
+}
+
+// Field rules shared by "add from post" and "edit report".
+const reportFieldsShape = {
   platform: z.enum(platforms, { error: 'Choose the app' }),
   plate: z
     .string()
@@ -69,6 +73,11 @@ export const postReportSchema = z.object({
     .trim()
     .min(1, { error: 'Describe what happened' })
     .max(500, { error: 'Summary must be 500 characters or fewer' }),
-})
+}
+
+// Reports without a source link (verified bookings) are edited with this one.
+export const reportFieldsSchema = z.object(reportFieldsShape)
+
+export const postReportSchema = z.object({ ...sourceFieldsShape, ...reportFieldsShape })
 
 export type PostReportInput = z.infer<typeof postReportSchema>
