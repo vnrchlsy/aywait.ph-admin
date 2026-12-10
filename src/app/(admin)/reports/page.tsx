@@ -6,6 +6,7 @@ import { normalizePlate } from '@/lib/plate'
 import { PLATFORM_LABELS } from '@/lib/labels'
 import { Button, Plate, SourceLabel } from '@/components/ui'
 import { StatusChip } from '@/components/StatusChip'
+import { hiddenSince } from '@/lib/hiddenSince'
 
 const PAGE_SIZE = 50
 
@@ -93,7 +94,7 @@ async function ReportList({ searchParams }: { searchParams: PageProps<'/reports'
   const supabase = await createServerSupabase()
   let query = supabase
     .from('reports')
-    .select('id, plate_display, platform, source_type, incident_date, status, summary')
+    .select('id, plate_display, platform, source_type, incident_date, status, contested_at, summary')
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE) // one extra row tells us there is a next page
@@ -115,22 +116,30 @@ async function ReportList({ searchParams }: { searchParams: PageProps<'/reports'
         <p className="mt-6 text-muted">No reports found</p>
       ) : (
         <ul className="mt-4 divide-y divide-line overflow-hidden border-[3px] border-line bg-surface">
-          {rows.map((r) => (
-            <li key={r.id} data-testid="report-row">
-              <Link href={`/reports/${r.id}`} className="block p-3 hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <Plate value={r.plate_display} size="sm" />
-                  <span className="text-sm text-muted">{PLATFORM_LABELS[r.platform]}</span>
-                  <SourceLabel source={r.source_type} />
-                  <span className="text-sm text-muted">{r.incident_date}</span>
-                  <StatusChip status={r.status} />
-                </div>
-                <p className="mt-1 text-sm text-ink">
-                  {r.summary.length > 120 ? `${r.summary.slice(0, 120)}…` : r.summary}
-                </p>
-              </Link>
-            </li>
-          ))}
+          {rows.map((r) => {
+            const hidden = hiddenSince(r.contested_at, r.status)
+            return (
+              <li key={r.id} data-testid="report-row">
+                <Link href={`/reports/${r.id}`} className="block p-3 hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Plate value={r.plate_display} size="sm" />
+                    <span className="text-sm text-muted">{PLATFORM_LABELS[r.platform]}</span>
+                    <SourceLabel source={r.source_type} />
+                    <span className="text-sm text-muted">{r.incident_date}</span>
+                    <StatusChip status={r.status} />
+                    {hidden && (
+                      <span data-testid="hidden-since" className="text-sm text-muted">
+                        {hidden}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm text-ink">
+                    {r.summary.length > 120 ? `${r.summary.slice(0, 120)}…` : r.summary}
+                  </p>
+                </Link>
+              </li>
+            )
+          })}
         </ul>
       )}
       {(pageNum > 1 || hasNext) && (
