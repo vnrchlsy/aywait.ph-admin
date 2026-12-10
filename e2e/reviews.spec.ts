@@ -1,121 +1,235 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
-import { publicSummaries } from './rest'
+import {
+  backdateDispute,
+  cleanPlates,
+  mailsTo,
+  proofExists,
+  publicSummaries,
+  readEnv,
+  seedDispute,
+  seedVerifiedReport,
+  serviceRows,
+  servicePatch,
+  SUPABASE_URL,
+  serviceHeaders,
+  uploadProof,
+} from './rest'
 
-function readEnv(file: string, key: string): string {
-  const env = readFileSync(path.resolve(process.cwd(), file), 'utf8')
-  const m = env.match(new RegExp(`^${key}=(.*)$`, 'm'))
-  if (!m) throw new Error(`${key} not found in ${file}`)
-  return m[1].trim().replace(/^["']|["']$/g, '')
-}
+// The Disputes queue (/reviews): open disputes, overdue first then oldest, each resolved by Uphold or
+// Reject through resolve_dispute, with a neutral outcome email to the disputer (read from Mailpit).
 
-const SUPABASE_URL = readEnv('.env.local', 'NEXT_PUBLIC_SUPABASE_URL')
-const SERVICE_KEY = readEnv('.env.local', 'SUPABASE_SERVICE_ROLE_KEY')
 const PUBLIC_SITE = 'http://localhost:3000'
-const headers = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' }
 
-async function signIn(page: Page, email: string) {
+// One plate per dispute: a plate allows one dispute per 30 days.
+const P = {
+  listed: 'DSA2001',
+  overdue: 'DSA2002',
+  reject: 'DSA2003',
+  uphold: 'DSA2004',
+  twice: 'DSA2005',
+  proof: 'DSA2006',
+  purge: 'DSA2007',
+}
+const LEGACY = 'MIS123'
+let seq = 0
+const newEmail = (tag: string) => `a2-${tag}-${Date.now()}-${seq++}@dispute.test`
+
+async function signIn(page: Page) {
   await page.goto('/login')
-  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Email').fill('admin@aywait.test')
   await page.getByLabel('Password').fill(readEnv('../aywait.ph-backend/.env', 'DEV_USER_PASSWORD'))
   await page.getByRole('button', { name: 'Sign in' }).click()
-}
-
-async function rest(request: APIRequestContext, p: string) {
-  return (await (await request.get(`${SUPABASE_URL}/rest/v1/${p}`, { headers })).json()) as Record<string, unknown>[]
-}
-
-async function insertRequest(request: APIRequestContext, body: Record<string, unknown>) {
-  const res = await request.post(`${SUPABASE_URL}/rest/v1/review_requests`, {
-    headers: { ...headers, Prefer: 'return=representation' },
-    data: body,
-  })
-  expect(res.ok()).toBe(true)
-  return ((await res.json()) as { id: string }[])[0].id
-}
-
-test('moderator resolves review requests as Removed and Kept', async ({ page, request }) => {
-  const [report] = await rest(request, 'reports?plate=eq.XYZ5678&status=eq.verified&select=id')
-  expect(await publicSummaries(request, 'XYZ5678')).not.toHaveLength(0)
-
-  const removeId = await insertRequest(request, {
-    plate: 'XYZ5678',
-    report_id: report.id,
-    reason: 'wrong_plate',
-    message: 'This is not my plate, please check.',
-    contact_email: 'owner-one@example.com',
-  })
-  const keepId = await insertRequest(request, {
-    plate: 'XYZ5678',
-    reason: 'other',
-    message: 'No linked report on this one.',
-    contact_email: 'owner-two@example.com',
-  })
-
-  await signIn(page, 'admin@aywait.test')
   await expect(page.getByRole('heading', { name: 'Queue' })).toBeVisible()
+}
+
+async function openDisputes(page: Page) {
   await page.goto('/reviews')
-  await expect(page.getByRole('heading', { name: 'Review requests', level: 1 })).toBeVisible()
-  const items = page.getByRole('article')
-  await expect(items).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: 'Disputes', level: 1 })).toBeVisible()
+  await expect(page.getByText('Loading…')).toHaveCount(0)
+}
 
-  const first = items.filter({ hasText: 'This is not my plate' })
-  await expect(first.getByRole('link', { name: 'XYZ5678', exact: true })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/XYZ5678`)
-  await expect(first).not.toContainText('Report is for')
-  await expect(first.getByRole('link', { name: 'owner-one@example.com' })).toHaveAttribute('href', 'mailto:owner-one@example.com')
-  await expect(first).toContainText('Wrong plate')
+const card = (page: Page, plate: string) => page.getByRole('article', { name: `Dispute about ${plate}` })
 
-  // Remove with a note
-  await first.getByLabel('Note').fill('Plate was misread')
-  await first.getByRole('button', { name: 'Remove' }).click()
-  await expect(first).toHaveCount(0)
-  await expect(items).toHaveCount(1)
-  await expect(items.filter({ hasText: 'This is not my plate' })).toHaveCount(0)
+async function seed(request: APIRequestContext, plate: string, reason: string, proofPath?: string) {
+  const summary = `Disputed report for ${plate}.`
+  const reportId = await seedVerifiedReport(request, plate, summary)
+  const email = newEmail(plate.toLowerCase())
+  if (proofPath) await uploadProof(request, proofPath)
+  const id = await seedDispute(request, { reportId, email, reason, proofPath })
+  return { reportId, summary, email, id }
+}
 
-  expect(await publicSummaries(request, 'XYZ5678')).toHaveLength(0)
-  const [req] = await rest(request, `review_requests?id=eq.${removeId}&select=status,resolved_by,resolved_at,admin_note`)
-  expect(req.status).toBe('removed')
-  expect(req.resolved_by).not.toBeNull()
-  expect(req.resolved_at).not.toBeNull()
-  expect(req.admin_note).toBe('Plate was misread')
-  const [rep] = await rest(request, `reports?id=eq.${report.id}&select=status,admin_note,reviewed_by`)
-  expect(rep.status).toBe('archived')
-  expect(rep.admin_note).toBe('Plate was misread')
-  expect(rep.reviewed_by).not.toBeNull()
-
-  // Keep the request without a linked report: nothing else changes
-  const second = items.filter({ hasText: 'No linked report on this one.' })
-  await expect(second.getByRole('link', { name: 'Find reports for XYZ5678' })).toHaveAttribute('href', '/reports?plate=XYZ5678')
-  await second.getByRole('button', { name: 'Keep' }).click()
-  await expect(second).toHaveCount(0)
-  await expect(page.getByText('No open review requests')).toBeVisible()
-  const [kept] = await rest(request, `review_requests?id=eq.${keepId}&select=status,resolved_by,resolved_at`)
-  expect(kept.status).toBe('kept')
-  expect(kept.resolved_by).not.toBeNull()
-  expect(kept.resolved_at).not.toBeNull()
-  const reports = await rest(request, 'reports?plate=eq.XYZ5678&select=status')
-  expect(reports.map((r) => r.status)).toEqual(['archived'])
+test.afterAll(async ({ request }) => {
+  await cleanPlates(request, [...Object.values(P), LEGACY])
 })
 
-test('request shows its own plate and warns when the linked report is for another plate', async ({ page, request }) => {
-  const [report] = await rest(request, 'reports?plate=eq.XYZ5678&select=id')
-  await insertRequest(request, {
-    plate: 'MIS123',
-    report_id: report.id,
-    reason: 'false_report',
-    message: 'Linked report is for a different plate.',
-    contact_email: 'owner-three@example.com',
+test('Disputes lists each open dispute with its reason and due badge; overdue comes first', async ({ page, request }) => {
+  const listed = await seed(request, P.listed, 'borrowed_vehicle')
+  const overdue = await seed(request, P.overdue, 'new_owner')
+  await backdateDispute(request, overdue.id, 49)
+
+  await signIn(page)
+  await expect(page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: /Disputes/ })).toBeVisible()
+  await openDisputes(page)
+
+  const first = page.getByRole('article').first()
+  await expect(first).toHaveAccessibleName(`Dispute about ${P.overdue}`)
+  await expect(first.getByTestId('due-badge')).toHaveText(/OVERDUE by 1 h/)
+  await expect(first).toContainText('New vehicle owner / recently bought or transferred')
+
+  const item = card(page, P.listed)
+  await expect(item.getByTestId('due-badge')).toHaveText(/^Due in 4[78] h$/)
+  await expect(item).toContainText('Different rider was borrowing or renting the vehicle')
+  await expect(item).toContainText(listed.summary)
+  await expect(item.locator('[data-status="contested"]')).toHaveText(/CONTESTED/)
+  await expect(item.getByRole('link', { name: P.listed, exact: true })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/${P.listed}`)
+  await expect(item.getByRole('link', { name: listed.email })).toHaveAttribute('href', `mailto:${listed.email}`)
+  await expect(item).toContainText('No proof image')
+  await expect(item.getByRole('button', { name: 'Uphold dispute' })).toBeVisible()
+  await expect(item.getByRole('button', { name: 'Reject dispute' })).toBeVisible()
+
+  // Cancel leaves it untouched.
+  await item.getByRole('button', { name: 'Reject dispute' }).click()
+  await item.getByRole('button', { name: 'Cancel' }).click()
+  await expect(item.getByRole('button', { name: 'Reject dispute' })).toBeVisible()
+  const [row] = await serviceRows(request, `review_requests?id=eq.${listed.id}&select=status`)
+  expect(row.status).toBe('open')
+})
+
+test('Reject puts the report back on the public plate and emails the disputer that it stays up', async ({ page, request }) => {
+  const d = await seed(request, P.reject, 'wrong_plate')
+  expect(await publicSummaries(request, P.reject)).toEqual([])
+
+  await signIn(page)
+  await openDisputes(page)
+  const item = card(page, P.reject)
+  await item.getByRole('button', { name: 'Reject dispute' }).click()
+  await expect(item).toContainText('Reject this dispute?')
+  await item.getByLabel(/Sent to the disputer in the email, and saved on the report/).fill('The booking record matches this plate.')
+  await item.getByRole('button', { name: 'Confirm reject' }).click()
+  await expect(item.getByRole('status')).toHaveText('Rejected. The report is public again. Outcome email sent.')
+  await expect(item.getByRole('button', { name: /dispute/ })).toHaveCount(0)
+
+  await expect.poll(() => publicSummaries(request, P.reject)).toEqual([d.summary])
+  const [dispute] = await serviceRows(request, `review_requests?id=eq.${d.id}&select=status,resolved_by,admin_note`)
+  expect(dispute).toMatchObject({ status: 'kept', admin_note: 'The booking record matches this plate.' })
+  expect(dispute.resolved_by).not.toBeNull()
+  const [report] = await serviceRows(request, `reports?id=eq.${d.reportId}&select=status,contested_at,admin_note`)
+  expect(report).toMatchObject({ status: 'verified', contested_at: null, admin_note: 'The booking record matches this plate.' })
+
+  await expect.poll(async () => (await mailsTo(request, d.email)).length).toBe(1)
+  const [mail] = await mailsTo(request, d.email)
+  expect(mail.subject).toBe(`Your AyWait dispute about ${P.reject}`)
+  expect(mail.text).toContain('stays up')
+  expect(mail.text).toContain('Reason: The booking record matches this plate.')
+
+  // After a reload the closed dispute is gone from the queue.
+  await openDisputes(page)
+  await expect(card(page, P.reject)).toHaveCount(0)
+})
+
+test('Uphold archives the report for good and emails the disputer that it was removed', async ({ page, request }) => {
+  const d = await seed(request, P.uphold, 'unredacted_pii')
+
+  await signIn(page)
+  await openDisputes(page)
+  const item = card(page, P.uphold)
+  await item.getByRole('button', { name: 'Uphold dispute' }).click()
+  await expect(item).toContainText('Uphold this dispute?')
+  await expect(item.getByLabel(/Saved on the report, where the original reporter may see it\. Not emailed\./)).toBeVisible()
+  await item.getByRole('button', { name: 'Confirm uphold' }).click()
+  await expect(item.getByRole('status')).toHaveText('Upheld. The report is archived. Outcome email sent.')
+
+  const [report] = await serviceRows(request, `reports?id=eq.${d.reportId}&select=status,contested_at`)
+  expect(report).toMatchObject({ status: 'archived', contested_at: null })
+  expect(await publicSummaries(request, P.uphold)).toEqual([])
+  const [dispute] = await serviceRows(request, `review_requests?id=eq.${d.id}&select=status`)
+  expect(dispute.status).toBe('removed')
+
+  await expect.poll(async () => (await mailsTo(request, d.email)).length).toBe(1)
+  const [mail] = await mailsTo(request, d.email)
+  expect(mail.text).toContain('removed')
+  expect(mail.text).not.toContain('stays up')
+})
+
+test('double-clicking Reject resolves once; a stale tab gets "Already resolved." and no second email', async ({ page, context, request }) => {
+  const d = await seed(request, P.twice, 'cleared_by_platform')
+
+  await signIn(page)
+  const stale = await context.newPage()
+  await openDisputes(stale)
+  await openDisputes(page)
+
+  const item = card(page, P.twice)
+  await item.getByRole('button', { name: 'Reject dispute' }).click()
+  await item.getByRole('button', { name: 'Confirm reject' }).dblclick()
+  await expect(item.getByRole('status')).toHaveText('Rejected. The report is public again. Outcome email sent.')
+  await expect.poll(async () => (await mailsTo(request, d.email)).length).toBe(1)
+
+  // The other tab still shows the dispute as open.
+  const staleItem = card(stale, P.twice)
+  await staleItem.getByRole('button', { name: 'Reject dispute' }).click()
+  await staleItem.getByRole('button', { name: 'Confirm reject' }).click()
+  await expect(staleItem.getByRole('status')).toHaveText('Already resolved.')
+
+  expect(await mailsTo(request, d.email)).toHaveLength(1)
+  const [dispute] = await serviceRows(request, `review_requests?id=eq.${d.id}&select=status`)
+  expect(dispute.status).toBe('kept')
+  const [report] = await serviceRows(request, `reports?id=eq.${d.reportId}&select=status`)
+  expect(report.status).toBe('verified')
+})
+
+test('the proof thumbnail renders from a signed URL', async ({ page, request }) => {
+  const proofPath = `e2e/${P.proof}-${Date.now()}.png`
+  await seed(request, P.proof, 'new_owner', proofPath)
+
+  await signIn(page)
+  await openDisputes(page)
+  const img = card(page, P.proof).getByRole('img', { name: 'Proof image' })
+  await expect(img).toBeVisible()
+  await expect(img).toHaveAttribute('src', /\/storage\/v1\/object\/sign\/dispute-proof\//)
+  await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+})
+
+test('proof of a dispute decided more than 30 days ago is deleted when Disputes loads', async ({ page, request }) => {
+  const proofPath = `e2e/${P.purge}-${Date.now()}.png`
+  const d = await seed(request, P.purge, 'new_owner', proofPath)
+  await servicePatch(request, `review_requests?id=eq.${d.id}`, {
+    status: 'kept',
+    resolved_at: new Date(Date.now() - 31 * 86_400_000).toISOString(),
   })
+  expect(await proofExists(request, proofPath)).toBe(true)
 
-  await signIn(page, 'admin@aywait.test')
-  await expect(page.getByRole('heading', { name: 'Queue' })).toBeVisible()
-  await page.goto('/reviews')
-  const item = page.getByRole('article').filter({ hasText: 'Linked report is for a different plate.' })
-  await expect(item.getByRole('link', { name: 'MIS123', exact: true })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/MIS123`)
+  await signIn(page)
+  await openDisputes(page)
+  await expect.poll(() => proofExists(request, proofPath)).toBe(false)
+  await expect
+    .poll(async () => (await serviceRows(request, `review_requests?id=eq.${d.id}&select=proof_path`))[0].proof_path)
+    .toBeNull()
+})
+
+test('an older plate-level request is closed without changing any report and without an email', async ({ page, request }) => {
+  const [xyz] = await serviceRows(request, 'reports?plate=eq.XYZ5678&select=id,status')
+  const email = newEmail('legacy')
+  const res = await request.post(`${SUPABASE_URL}/rest/v1/review_requests`, {
+    headers: { ...serviceHeaders, Prefer: 'return=representation' },
+    data: { plate: LEGACY, report_id: xyz.id, reason: 'false_report', message: 'Linked report is for a different plate.', contact_email: email },
+  })
+  expect(res.ok(), await res.text()).toBe(true)
+
+  await signIn(page)
+  await openDisputes(page)
+  const item = card(page, LEGACY)
+  await expect(item.getByRole('link', { name: LEGACY, exact: true })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/${LEGACY}`)
   await expect(item).toContainText('Report is for XYZ 5678')
-  await expect(item).toContainText('The report is false')
+  await expect(item).toContainText('The report is false (older request)')
+  await expect(item).toContainText('Linked report is for a different plate.')
 
-  await item.getByRole('button', { name: 'Keep' }).click()
-  await expect(item).toHaveCount(0)
+  await item.getByRole('button', { name: 'Reject dispute' }).click()
+  await item.getByRole('button', { name: 'Confirm reject' }).click()
+  await expect(item.getByRole('status')).toHaveText('Rejected. Closed without changing the report. No email sent.')
+
+  const [after] = await serviceRows(request, `reports?id=eq.${xyz.id}&select=status`)
+  expect(after.status).toBe(xyz.status)
+  expect(await mailsTo(request, email)).toHaveLength(0)
 })

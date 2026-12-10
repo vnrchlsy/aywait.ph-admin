@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { publicEnv, serverEnv } from './env'
+import { publicEnv, serverEnv, smtpEnv } from './env'
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -38,5 +38,30 @@ describe('serverEnv', () => {
   it('throws naming SUPABASE_SERVICE_ROLE_KEY when it is missing', () => {
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '')
     expect(() => serverEnv()).toThrow('Missing environment variable SUPABASE_SERVICE_ROLE_KEY')
+  })
+})
+
+describe('smtpEnv', () => {
+  function stubSmtp() {
+    vi.stubEnv('SMTP_HOST', '127.0.0.1')
+    vi.stubEnv('SMTP_PORT', '54325')
+    vi.stubEnv('SMTP_USER', '')
+    vi.stubEnv('SMTP_PASS', '')
+    vi.stubEnv('SMTP_FROM', 'AyWait PH <no-reply@aywait.local>')
+  }
+  it('returns the settings, with blank auth as undefined', () => {
+    stubSmtp()
+    expect(smtpEnv()).toEqual({
+      host: '127.0.0.1',
+      port: 54325,
+      user: undefined,
+      pass: undefined,
+      from: 'AyWait PH <no-reply@aywait.local>',
+    })
+  })
+  it.each(['SMTP_HOST', 'SMTP_PORT', 'SMTP_FROM'])('throws naming %s when it is missing', (name) => {
+    stubSmtp()
+    vi.stubEnv(name, '')
+    expect(() => smtpEnv()).toThrow(`Missing environment variable ${name}`)
   })
 })

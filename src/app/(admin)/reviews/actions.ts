@@ -1,71 +1,74 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth'
+import { sendMail } from '@/lib/mailer'
+import { outcomeEmail, type DisputeOutcome } from '@/lib/outcomeEmail'
 import { createServerSupabase } from '@/lib/supabase/server'
 
-export type ReviewActionResult = { ok: true } | { ok: false; error: string }
+export type DisputeActionResult =
+  | { ok: true; outcome: DisputeOutcome; reportMoved: boolean; emailed: boolean }
+  | { ok: false; error: string; closed?: true }
 
-export async function resolveReview(
-  id: string,
-  outcome: 'kept' | 'removed',
-  note?: string,
-): Promise<ReviewActionResult> {
-  const { userId } = await requireAdmin()
-  if (typeof id !== 'string' || !id) return { ok: false, error: 'Invalid request.' }
-  if (outcome !== 'kept' && outcome !== 'removed') return { ok: false, error: 'Invalid request.' }
-  if (note !== undefined && typeof note !== 'string') return { ok: false, error: 'Invalid request.' }
-  const trimmed = (note ?? '').trim()
-  if (trimmed.length > 500) return { ok: false, error: 'Note must be 500 characters or fewer.' }
-  const adminNote = trimmed || null
-  const now = new Date().toISOString()
+const input = z.object({
+  id: z.uuid(),
+  outcome: z.enum(['uphold', 'reject']),
+  note: z.string().trim().max(500, 'Note must be 500 characters or fewer.').optional(),
+})
 
-  const supabase = await createServerSupabase()
-  const { data: request, error: loadError } = await supabase
-    .from('review_requests')
-    .select('id, status, report_id')
-    .eq('id', id)
-    .maybeSingle()
-  if (loadError) {
-    console.error('resolveReview load failed:', loadError.code, loadError.message)
-    return { ok: false, error: 'Could not resolve the request. Try again.' }
-  }
-  if (!request) {
-    revalidatePath('/reviews')
-    return { ok: false, error: 'Request not found.' }
-  }
-  if (request.status !== 'open') {
-    revalidatePath('/reviews')
-    return { ok: false, error: 'This request was already handled.' }
-  }
-
-  // Remove the report first: if the request update then fails, the report stays removed (safe side).
-  if (outcome === 'removed' && request.report_id) {
-    const { error } = await supabase
-      .from('reports')
-      .update({ status: 'archived', admin_note: adminNote, reviewed_by: userId, reviewed_at: now })
-      .eq('id', request.report_id)
-      .neq('status', 'archived')
-    if (error) {
-      console.error('resolveReview report update failed:', error.code, error.message)
-      return { ok: false, error: 'Could not remove the report. Try again.' }
-    }
-  }
-
-  const { data, error } = await supabase
-    .from('review_requests')
-    .update({ status: outcome, resolved_by: userId, resolved_at: now, admin_note: adminNote })
-    .eq('id', id)
-    .eq('status', 'open')
-    .select('id')
-  if (error) {
-    console.error('resolveReview request update failed:', error.code, error.message)
-    return { ok: false, error: 'Could not resolve the request. Try again.' }
-  }
-
+function revalidate() {
   revalidatePath('/reviews')
   revalidatePath('/reports')
   revalidatePath('/', 'layout') // nav counts
-  if (!data || data.length === 0) return { ok: false, error: 'This request was already handled.' }
-  return { ok: true }
+}
+
+/**
+ * Uphold (report archived) or Reject (report public again) one open dispute. The decision is one
+ * database function, run as the signed-in moderator; nothing here updates the tables directly.
+ * The outcome email goes out only when this call moved the report, and a failed send never undoes it.
+ */
+export async function resolveDispute(id: string, outcome: DisputeOutcome, note?: string): Promise<DisputeActionResult> {
+  await requireAdmin()
+  const parsed = input.safeParse({ id, outcome, note })
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    return { ok: false, error: issue.path[0] === 'note' ? issue.message : 'Invalid request.' }
+  }
+  const adminNote = parsed.data.note || undefined
+
+  const supabase = await createServerSupabase()
+  const { data, error } = await supabase.rpc('resolve_dispute', {
+    p_id: parsed.data.id,
+    p_outcome: parsed.data.outcome,
+    p_note: adminNote,
+  })
+  if (error) {
+    if (error.message.includes('dispute_not_open')) {
+      revalidate()
+      return { ok: false, error: 'Already resolved.', closed: true }
+    }
+    console.error('resolveDispute failed:', error.code, error.message)
+    return { ok: false, error: 'Could not resolve the dispute. Try again.' }
+  }
+  const row = data?.[0]
+  if (!row) {
+    console.error('resolveDispute: no row returned')
+    return { ok: false, error: 'Could not resolve the dispute. Try again.' }
+  }
+
+  let emailed = false
+  if (row.report_moved) {
+    try {
+      await sendMail({ to: row.contact_email, ...outcomeEmail({ plate: row.plate, outcome: parsed.data.outcome, note: adminNote }) })
+      emailed = true
+    } catch (err) {
+      // Never log the address. The decision stands; the card says the email was not sent.
+      const code = (err as { code?: unknown } | null)?.code
+      console.error('resolveDispute: outcome email not sent:', typeof code === 'string' ? code : 'send failed')
+    }
+  }
+
+  revalidate()
+  return { ok: true, outcome: parsed.data.outcome, reportMoved: row.report_moved, emailed }
 }

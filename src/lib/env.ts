@@ -20,11 +20,23 @@ export function publicEnv() {
 }
 
 /**
- * Server-only secret, asserted at first use. The admin app itself never needs it (do not set it on
- * the admin Vercel project); it exists for createAdminSupabase, which the app does not call.
+ * Server-only secret, asserted at first use. Used only by createAdminSupabase, which the app calls for
+ * one job: deleting dispute proof photos 30 days after a decision (the bucket allows no admin delete).
+ * Every other query runs as the signed-in moderator under RLS.
  */
 export function serverEnv() {
   return {
     supabaseServiceRoleKey: required('SUPABASE_SERVICE_ROLE_KEY', process.env.SUPABASE_SERVICE_ROLE_KEY),
+  }
+}
+
+/** SMTP settings. Asserted only when mail is actually sent, so pages that never send mail don't need them. */
+export function smtpEnv() {
+  return {
+    host: required('SMTP_HOST', process.env.SMTP_HOST),
+    port: Number(required('SMTP_PORT', process.env.SMTP_PORT)),
+    user: process.env.SMTP_USER || undefined,
+    pass: process.env.SMTP_PASS || undefined,
+    from: required('SMTP_FROM', process.env.SMTP_FROM),
   }
 }
