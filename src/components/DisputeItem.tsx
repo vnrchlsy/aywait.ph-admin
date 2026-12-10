@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { Button, Plate } from '@/components/ui'
 import { StatusChip } from '@/components/StatusChip'
 import { safeMailto } from '@/lib/email'
@@ -33,6 +33,8 @@ export type DisputeView = {
 
 const TEXTAREA =
   'mt-1 block min-h-11 w-full border-[3px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
+
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
 
 const CONFIRM: Record<DisputeOutcome, { question: string; note: string; button: string; busy: string }> = {
   uphold: {
@@ -100,6 +102,31 @@ export function DisputeItem({
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const sent = useRef(false)
+  const article = useRef<HTMLElement>(null)
+  const question = useRef<HTMLParagraphElement>(null)
+  const status = useRef<HTMLParagraphElement>(null)
+  const returnTo = useRef<DisputeOutcome | null>(null)
+
+  // Keyboard focus follows the step: the confirm question on open, the action button again on Cancel,
+  // and the result line once the dispute is closed (the buttons that had focus are gone by then).
+  useEffect(() => {
+    if (notice) return
+    if (confirming) {
+      question.current?.focus()
+    } else if (returnTo.current) {
+      article.current?.querySelector<HTMLElement>(`[data-action="${returnTo.current}"]`)?.focus()
+      returnTo.current = null
+    }
+  }, [confirming, notice])
+
+  useEffect(() => {
+    if (notice) status.current?.focus()
+  }, [notice])
+
+  function cancel() {
+    returnTo.current = confirming
+    setConfirming(null)
+  }
 
   function confirm(outcome: DisputeOutcome) {
     if (sent.current) return // one decision per card, even on a double click
@@ -119,7 +146,7 @@ export function DisputeItem({
 
   const report = item.report
   return (
-    <article aria-label={`Dispute about ${item.plate}`} className="border-[3px] border-line bg-surface p-4">
+    <article ref={article} aria-label={`Dispute about ${item.plate}`} className="border-[3px] border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2>
           <a
@@ -214,10 +241,10 @@ export function DisputeItem({
 
       {!notice && !confirming && (
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button variant="ghost" onClick={() => setConfirming('uphold')}>
+          <Button variant="ghost" data-action="uphold" onClick={() => setConfirming('uphold')}>
             Uphold dispute
           </Button>
-          <Button variant="ghost" onClick={() => setConfirming('reject')}>
+          <Button variant="ghost" data-action="reject" onClick={() => setConfirming('reject')}>
             Reject dispute
           </Button>
         </div>
@@ -225,7 +252,9 @@ export function DisputeItem({
 
       {!notice && confirming && (
         <div className="mt-4 space-y-3 border-t-[3px] border-line pt-3">
-          <p className="font-bold">{CONFIRM[confirming].question}</p>
+          <p ref={question} tabIndex={-1} className={`font-bold ${FOCUS}`}>
+            {CONFIRM[confirming].question}
+          </p>
           <label className="block text-sm">
             {CONFIRM[confirming].note}
             <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} className={TEXTAREA} />
@@ -234,14 +263,19 @@ export function DisputeItem({
             <Button variant="primary" disabled={pending} onClick={() => confirm(confirming)}>
               {pending ? CONFIRM[confirming].busy : CONFIRM[confirming].button}
             </Button>
-            <Button variant="ghost" disabled={pending} onClick={() => setConfirming(null)}>
+            <Button variant="ghost" disabled={pending} onClick={cancel}>
               Cancel
             </Button>
           </div>
         </div>
       )}
 
-      <p role="status" className={notice ? 'mt-4 border-[3px] border-line p-2 text-sm font-bold text-ink' : 'sr-only'}>
+      <p
+        ref={status}
+        role="status"
+        tabIndex={notice ? -1 : undefined}
+        className={notice ? `mt-4 border-[3px] border-line p-2 text-sm font-bold text-ink ${FOCUS}` : 'sr-only'}
+      >
         {notice}
       </p>
       {error && (

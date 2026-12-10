@@ -17,6 +17,16 @@ const input = z.object({
   note: z.string().trim().max(500, 'Note must be 500 characters or fewer.').optional(),
 })
 
+type Db = Awaited<ReturnType<typeof createServerSupabase>>
+
+/** The plate as shown everywhere else (the disputed report's plate_display, e.g. "ABC 1234"). */
+async function displayPlate(supabase: Db, disputeId: string, fallback: string): Promise<string> {
+  const { data: dispute } = await supabase.from('review_requests').select('report_id').eq('id', disputeId).maybeSingle()
+  if (!dispute?.report_id) return fallback
+  const { data: report } = await supabase.from('reports').select('plate_display').eq('id', dispute.report_id).maybeSingle()
+  return report?.plate_display ?? fallback
+}
+
 function revalidate() {
   revalidatePath('/reviews')
   revalidatePath('/reports')
@@ -60,7 +70,8 @@ export async function resolveDispute(id: string, outcome: DisputeOutcome, note?:
   let emailed = false
   if (row.report_moved) {
     try {
-      await sendMail({ to: row.contact_email, ...outcomeEmail({ plate: row.plate, outcome: parsed.data.outcome, note: adminNote }) })
+      const plate = await displayPlate(supabase, parsed.data.id, row.plate)
+      await sendMail({ to: row.contact_email, ...outcomeEmail({ plate, outcome: parsed.data.outcome, note: adminNote }) })
       emailed = true
     } catch (err) {
       // Never log the address. The decision stands; the card says the email was not sent.

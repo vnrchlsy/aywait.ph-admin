@@ -88,10 +88,24 @@ test('Disputes lists each open dispute with its reason and due badge; overdue co
   await expect(item.getByRole('button', { name: 'Uphold dispute' })).toBeVisible()
   await expect(item.getByRole('button', { name: 'Reject dispute' })).toBeVisible()
 
-  // Cancel leaves it untouched.
-  await item.getByRole('button', { name: 'Reject dispute' }).click()
+  // Keyboard: focus moves to the confirm question, then the note; Cancel returns it to the action button
+  // and leaves the dispute untouched.
+  const reject = item.getByRole('button', { name: 'Reject dispute' })
+  await reject.focus()
+  await page.keyboard.press('Enter')
+  await expect(item.getByText('Reject this dispute?')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(item.getByLabel(/Sent to the disputer in the email/)).toBeFocused()
+  await item.getByRole('button', { name: 'Cancel' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(reject).toBeFocused()
+
+  const uphold = item.getByRole('button', { name: 'Uphold dispute' })
+  await uphold.focus()
+  await page.keyboard.press('Enter')
+  await expect(item.getByText('Uphold this dispute?')).toBeFocused()
   await item.getByRole('button', { name: 'Cancel' }).click()
-  await expect(item.getByRole('button', { name: 'Reject dispute' })).toBeVisible()
+  await expect(uphold).toBeFocused()
   const [row] = await serviceRows(request, `review_requests?id=eq.${listed.id}&select=status`)
   expect(row.status).toBe('open')
 })
@@ -108,6 +122,7 @@ test('Reject puts the report back on the public plate and emails the disputer th
   await item.getByLabel(/Sent to the disputer in the email, and saved on the report/).fill('The booking record matches this plate.')
   await item.getByRole('button', { name: 'Confirm reject' }).click()
   await expect(item.getByRole('status')).toHaveText('Rejected. The report is public again. Outcome email sent.')
+  await expect(item.getByRole('status')).toBeFocused()
   await expect(item.getByRole('button', { name: /dispute/ })).toHaveCount(0)
 
   await expect.poll(() => publicSummaries(request, P.reject)).toEqual([d.summary])
@@ -119,7 +134,7 @@ test('Reject puts the report back on the public plate and emails the disputer th
 
   await expect.poll(async () => (await mailsTo(request, d.email)).length).toBe(1)
   const [mail] = await mailsTo(request, d.email)
-  expect(mail.subject).toBe(`Your AyWait dispute about ${P.reject}`)
+  expect(mail.subject).toBe(`Your AyWait dispute about ${P.reject.slice(0, 3)} ${P.reject.slice(3)}`)
   expect(mail.text).toContain('stays up')
   expect(mail.text).toContain('Reason: The booking record matches this plate.')
 
@@ -232,4 +247,13 @@ test('an older plate-level request is closed without changing any report and wit
   const [after] = await serviceRows(request, `reports?id=eq.${xyz.id}&select=status`)
   expect(after.status).toBe(xyz.status)
   expect(await mailsTo(request, email)).toHaveLength(0)
+})
+
+test('with no open disputes the queue says so', async ({ page, request }) => {
+  await servicePatch(request, 'review_requests?status=eq.open', { status: 'kept', resolved_at: new Date().toISOString() })
+
+  await signIn(page)
+  await openDisputes(page)
+  await expect(page.getByText('No open disputes')).toBeVisible()
+  await expect(page.getByRole('article')).toHaveCount(0)
 })

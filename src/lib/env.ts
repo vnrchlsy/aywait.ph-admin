@@ -20,9 +20,8 @@ export function publicEnv() {
 }
 
 /**
- * Server-only secret, asserted at first use. Used only by createAdminSupabase, which the app calls for
- * one job: deleting dispute proof photos 30 days after a decision (the bucket allows no admin delete).
- * Every other query runs as the signed-in moderator under RLS.
+ * Server-only secret, asserted at first use. The admin app itself never needs it (do not set it on
+ * the admin Vercel project); it exists for createAdminSupabase, which the app does not call.
  */
 export function serverEnv() {
   return {

@@ -2,9 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const rpc = vi.fn()
 const sendMail = vi.fn()
+// review_requests -> report_id, reports -> plate_display (the plate as shown, for the email)
+const lookups: Record<string, { data: unknown; error: unknown }> = {}
+const from = vi.fn((table: string) => {
+  const q = { select: () => q, eq: () => q, maybeSingle: async () => lookups[table] ?? { data: null, error: null } }
+  return q
+})
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireAdmin: vi.fn(async () => ({ userId: 'admin-1' })) }))
-vi.mock('@/lib/supabase/server', () => ({ createServerSupabase: vi.fn(async () => ({ rpc })) }))
+vi.mock('@/lib/supabase/server', () => ({ createServerSupabase: vi.fn(async () => ({ rpc, from })) }))
 vi.mock('@/lib/mailer', () => ({ sendMail: (m: unknown) => sendMail(m) }))
 
 import { resolveDispute } from './actions'
@@ -18,6 +24,8 @@ const row = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   rpc.mockReset()
   sendMail.mockReset()
+  lookups.review_requests = { data: { report_id: 'r1' }, error: null }
+  lookups.reports = { data: { plate_display: 'ABC 1234' }, error: null }
 })
 
 describe('resolveDispute', () => {
@@ -32,8 +40,9 @@ describe('resolveDispute', () => {
     })
     expect(rpc).toHaveBeenCalledWith('resolve_dispute', { p_id: ID, p_outcome: 'reject', p_note: 'Booking matches.' })
     expect(sendMail).toHaveBeenCalledTimes(1)
-    const mail = sendMail.mock.calls[0][0] as { to: string; text: string }
+    const mail = sendMail.mock.calls[0][0] as { to: string; subject: string; text: string }
     expect(mail.to).toBe('owner@example.com')
+    expect(mail.subject).toBe('Your AyWait dispute about ABC 1234')
     expect(mail.text).toContain('stays up')
     expect(mail.text).toContain('Reason: Booking matches.')
   })
@@ -44,6 +53,14 @@ describe('resolveDispute', () => {
     await resolveDispute(ID, 'uphold', '   ')
     expect(rpc).toHaveBeenCalledWith('resolve_dispute', { p_id: ID, p_outcome: 'uphold', p_note: undefined })
     expect((sendMail.mock.calls[0][0] as { text: string }).text).toContain('has been removed')
+  })
+
+  it('falls back to the stored plate when the display form cannot be read', async () => {
+    lookups.reports = { data: null, error: { message: 'boom' } }
+    rpc.mockResolvedValue(row())
+    sendMail.mockResolvedValue(undefined)
+    await resolveDispute(ID, 'reject')
+    expect((sendMail.mock.calls[0][0] as { subject: string }).subject).toBe('Your AyWait dispute about ABC1234')
   })
 
   it('sends nothing when the report did not move (changed meanwhile, or an older plate-level request)', async () => {

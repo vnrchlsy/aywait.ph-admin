@@ -1,8 +1,8 @@
 export type DisputeOutcome = 'uphold' | 'reject'
 
 /**
- * The short, neutral email the disputer gets once a moderator decides. Only the plate and the outcome;
- * the moderator's note is included on Reject only (it explains why the report stays up).
+ * The short, neutral email the disputer gets once a moderator decides. Only the plate (display form,
+ * e.g. "ABC 1234") and the outcome; the moderator's note is included on Reject only.
  */
 export function outcomeEmail(o: { plate: string; outcome: DisputeOutcome; note?: string }): { subject: string; text: string } {
   const note = o.note?.trim()
