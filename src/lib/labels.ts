@@ -28,13 +28,13 @@ export const SOURCE_LABELS: Record<SourceType, string> = {
 
 export type ReviewReason = Database['public']['Enums']['review_reason']
 
-/** The public dispute form's labels, plus the two legacy values older rows may carry. */
+/** The public dispute form's labels, plus two values only older rows carry. */
 export const DISPUTE_REASON_LABELS: Record<ReviewReason, string> = {
-  new_owner: 'New vehicle owner / recently bought or transferred',
-  borrowed_vehicle: 'Different rider was borrowing or renting the vehicle',
-  cleared_by_platform: 'Cleared or dismissed by Grab / Angkas / Move It / JoyRide',
-  wrong_plate: 'Incorrect plate number / mistaken identity',
-  unredacted_pii: 'Contains unredacted personal info (face, name, phone number)',
+  new_owner: 'Vehicle was recently transferred / new owner or driver',
+  wrong_plate: 'Incident did not occur / mistaken plate number',
+  cleared_by_platform: 'Matter was investigated and cleared by the TNVS platform',
+  unredacted_pii: 'Entry contains unredacted personal information (name, face, or contact details)',
+  other: 'Other privacy or accuracy concern',
+  borrowed_vehicle: 'Different rider was borrowing or renting the vehicle (older request)',
   false_report: 'The report is false (older request)',
-  other: 'Other (older request)',
 }

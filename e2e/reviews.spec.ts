@@ -76,7 +76,7 @@ test('Disputes lists each open dispute with its reason and due badge; overdue co
   const first = page.getByRole('article').first()
   await expect(first).toHaveAccessibleName(`Dispute about ${P.overdue}`)
   await expect(first.getByTestId('due-badge')).toHaveText(/OVERDUE by 1 h/)
-  await expect(first).toContainText('New vehicle owner / recently bought or transferred')
+  await expect(first).toContainText('Vehicle was recently transferred / new owner or driver')
 
   const item = card(page, P.listed)
   await expect(item.getByTestId('due-badge')).toHaveText(/^Due in 4[78] h$/)
@@ -245,7 +245,7 @@ test('an older plate-level request is closed without changing any report and wit
   await expect(item.getByRole('link', { name: LEGACY, exact: true })).toHaveAttribute('href', `${PUBLIC_SITE}/plate/${LEGACY}`)
   await expect(item).toContainText('Report is for XYZ 5678')
   await expect(item).toContainText('The report is false (older request)')
-  await expect(item).toContainText('Linked report is for a different plate.')
+  await expect(item).toContainText('Supporting details Linked report is for a different plate.')
 
   await item.getByRole('button', { name: 'Reject dispute' }).click()
   await item.getByRole('button', { name: 'Confirm reject' }).click()
