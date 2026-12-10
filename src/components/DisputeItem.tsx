@@ -13,7 +13,7 @@ export type DisputeView = {
   plate: string
   publicUrl: string
   reasonLabel: string
-  /** Older plate-level requests may carry a free-text message; new disputes never do. */
+  /** The disputer's optional supporting details (free text). */
   message: string | null
   contactEmail: string
   createdAt: string
@@ -201,8 +201,8 @@ export function DisputeItem({
       )}
 
       {item.message && (
-        <p className="mt-3 whitespace-pre-wrap text-sm">
-          <span className="font-mono text-xs font-bold uppercase text-muted">Message </span>
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm">
+          <span className="font-mono text-xs font-bold uppercase text-muted">Supporting details </span>
           {item.message}
         </p>
       )}
