@@ -29,6 +29,7 @@ const P = {
   twice: 'DSA2005',
   proof: 'DSA2006',
   purge: 'DSA2007',
+  purgeMissing: 'DSA2008',
 }
 const LEGACY = 'MIS123'
 let seq = 0
@@ -206,21 +207,27 @@ test('the proof thumbnail renders from a signed URL', async ({ page, request }) 
   await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
 })
 
-test('proof of a dispute decided more than 30 days ago is deleted when Disputes loads', async ({ page, request }) => {
+test('proof of a dispute decided more than 28 days ago is deleted after any admin page loads', async ({ page, request }) => {
   const proofPath = `e2e/${P.purge}-${Date.now()}.png`
   const d = await seed(request, P.purge, 'new_owner', proofPath)
   await servicePatch(request, `review_requests?id=eq.${d.id}`, {
     status: 'kept',
-    resolved_at: new Date(Date.now() - 31 * 86_400_000).toISOString(),
+    resolved_at: new Date(Date.now() - 29 * 86_400_000).toISOString(),
+  })
+  // A row whose photo is already gone from storage: its path is cleared too, so it isn't retried forever.
+  const missing = await seed(request, P.purgeMissing, 'new_owner')
+  await servicePatch(request, `review_requests?id=eq.${missing.id}`, {
+    proof_path: `e2e/${P.purgeMissing}-${Date.now()}-never-uploaded.png`,
+    status: 'removed',
+    resolved_at: new Date(Date.now() - 40 * 86_400_000).toISOString(),
   })
   expect(await proofExists(request, proofPath)).toBe(true)
 
-  await signIn(page)
-  await openDisputes(page)
+  await signIn(page) // lands on the Queue, not Disputes
   await expect.poll(() => proofExists(request, proofPath)).toBe(false)
-  await expect
-    .poll(async () => (await serviceRows(request, `review_requests?id=eq.${d.id}&select=proof_path`))[0].proof_path)
-    .toBeNull()
+  const proofPathOf = async (id: string) => (await serviceRows(request, `review_requests?id=eq.${id}&select=proof_path`))[0].proof_path
+  await expect.poll(() => proofPathOf(d.id)).toBeNull()
+  await expect.poll(() => proofPathOf(missing.id)).toBeNull()
 })
 
 test('an older plate-level request is closed without changing any report and without an email', async ({ page, request }) => {

@@ -2,12 +2,14 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types'
 
 // Dispute proof photos (possibly ID documents) are kept only while needed: each is deleted, and its
-// path cleared, once the dispute was decided more than 30 days ago. Runs on access (Disputes page load)
-// with the moderator's own session: storage policy dispute_proof_admin_delete allows the delete, and
-// review_requests_admin_all the update. No service role.
+// path cleared, once the dispute was decided more than 28 days ago, so it is gone within the 30 days
+// the Privacy notice promises as long as a moderator uses the admin site in the 2 days after that.
+// Runs on access (after any signed-in admin page, from the admin layout) with the moderator's own
+// session: storage policy dispute_proof_admin_delete allows the delete, and review_requests_admin_all
+// the update. No service role.
 
 const DAY = 86_400_000
-export const PROOF_RETENTION_DAYS = 30
+export const PROOF_RETENTION_DAYS = 28
 
 export type PurgeRow = {
   id: string
@@ -17,10 +19,12 @@ export type PurgeRow = {
 }
 
 export type ProofStore = {
-  /** Decided disputes that still have a proof path, resolved before `before` (ISO time). */
+  /** Decided disputes that still have a proof path, resolved before `before` (ISO time), oldest decision first. */
   listResolvedWithProof(before: string): Promise<PurgeRow[]>
   /** Deletes the objects; returns the paths actually deleted (storage skips what RLS hides). Throws on failure. */
   deleteObjects(paths: string[]): Promise<string[]>
+  /** Of these paths, those storage reports as not existing (a failed check counts as present). */
+  missingObjects(paths: string[]): Promise<string[]>
   clearProofPaths(ids: string[]): Promise<void>
 }
 
@@ -28,7 +32,7 @@ function cutoff(now: Date): Date {
   return new Date(now.getTime() - PROOF_RETENTION_DAYS * DAY)
 }
 
-/** The rows whose proof is due for deletion: decided (not open), with proof, resolved more than 30 days ago. */
+/** The rows whose proof is due for deletion: decided (not open), with proof, resolved more than 28 days ago. */
 export function proofsToPurge(rows: PurgeRow[], now: Date): { id: string; proof_path: string }[] {
   const before = cutoff(now).getTime()
   return rows.flatMap((r) =>
@@ -39,16 +43,26 @@ export function proofsToPurge(rows: PurgeRow[], now: Date): { id: string; proof_
 }
 
 /**
- * Deletes due proof objects, then clears the paths of those confirmed deleted (a path is never cleared
- * while its object may remain, so a failed or refused delete is retried on the next load).
- * Never throws; returns how many were purged.
+ * Deletes due proof objects, then clears the paths of those confirmed deleted or confirmed already
+ * missing from storage (a path is never cleared while its object may remain, so a failed or refused
+ * delete is retried on the next load, and a missing object is not retried forever).
+ * Never throws; returns how many paths were cleared.
  */
 export async function purgeOldProofs(store: ProofStore, now: Date): Promise<number> {
   try {
     const due = proofsToPurge(await store.listResolvedWithProof(cutoff(now).toISOString()), now)
     if (due.length === 0) return 0
     const deleted = new Set(await store.deleteObjects(due.map((d) => d.proof_path)))
-    const ids = due.filter((d) => deleted.has(d.proof_path)).map((d) => d.id)
+    const notDeleted = due.filter((d) => !deleted.has(d.proof_path)).map((d) => d.proof_path)
+    let missing = new Set<string>()
+    if (notDeleted.length > 0) {
+      try {
+        missing = new Set(await store.missingObjects(notDeleted))
+      } catch (err) {
+        console.error('Proof purge: existence check failed:', err instanceof Error ? err.message : 'unknown error')
+      }
+    }
+    const ids = due.filter((d) => deleted.has(d.proof_path) || missing.has(d.proof_path)).map((d) => d.id)
     if (ids.length < due.length) console.error(`Proof purge: ${due.length - ids.length} object(s) not deleted`)
     if (ids.length === 0) return 0
     await store.clearProofPaths(ids)
@@ -69,6 +83,8 @@ export function supabaseProofStore(db: SupabaseClient<Database>): ProofStore {
         .neq('status', 'open')
         .not('proof_path', 'is', null)
         .lt('resolved_at', before)
+        .order('resolved_at', { ascending: true })
+        .order('id', { ascending: true })
         .limit(100)
       if (error) throw new Error(`list: ${error.message}`)
       return data ?? []
@@ -77,6 +93,20 @@ export function supabaseProofStore(db: SupabaseClient<Database>): ProofStore {
       const { data, error } = await db.storage.from('dispute-proof').remove(paths)
       if (error) throw new Error(`delete: ${error.message}`)
       return (data ?? []).map((o) => o.name)
+    },
+    async missingObjects(paths) {
+      const bucket = db.storage.from('dispute-proof')
+      const checks = await Promise.all(
+        paths.map(async (p) => {
+          try {
+            const { data } = await bucket.exists(p)
+            return data ? null : p
+          } catch {
+            return null // unknown: keep the path and retry next time
+          }
+        }),
+      )
+      return checks.filter((p): p is string => p !== null)
     },
     async clearProofPaths(ids) {
       const { error } = await db.from('review_requests').update({ proof_path: null }).in('id', ids)

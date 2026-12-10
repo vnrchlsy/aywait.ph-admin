@@ -30,8 +30,8 @@ Tests: `pnpm test` (vitest), `pnpm test:e2e` (Playwright; resets and reseeds the
 | `SMTP_FROM` | `AyWait PH <no-reply@aywait.local>` | e.g. `AyWait PH <no-reply@aywait.ph>` |
 
 - The admin site never uses the service role key: every query runs as the signed-in moderator under RLS. Locally only the e2e tests read it from `.env.local`. Don't add it to the admin Vercel project.
-- Dispute proof photos are deleted 30 days after a decision when the Disputes page loads, with the moderator's own session (admins may delete in the `dispute-proof` bucket).
-- SMTP sends the dispute outcome email (Uphold / Reject). If a send fails the decision still stands and the card shows "Email not sent".
+- Dispute proof photos are deleted 28 days after a decision, in the background after any admin page loads, with the moderator's own session (admins may delete in the `dispute-proof` bucket). There is no scheduled job: deletion runs only when a moderator uses the admin site, so someone must sign in at least every couple of days to keep the Privacy notice's promise that photos are gone within 30 days of a decision.
+- SMTP sends the dispute outcome email (Uphold / Reject, and Remove on a report page, which closes its open dispute as upheld). If a send fails the decision still stands and the screen shows "Email not sent".
 - A missing required variable fails with an error naming it. The `NEXT_PUBLIC_*` values must be present at build time.
 - Node: the scripts set `NODE_OPTIONS=--experimental-websocket` for Node 20 (supabase-js needs a global `WebSocket`); harmless on Node 22+.
 

@@ -1,6 +1,8 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
+import { after } from 'next/server'
 import { requireAdmin } from '@/lib/auth'
+import { purgeOldProofs, supabaseProofStore } from '@/lib/proofPurge'
 import { createServerSupabase } from '@/lib/supabase/server'
 
 export default function AdminLayout({ children }: LayoutProps<'/'>) {
@@ -14,6 +16,10 @@ export default function AdminLayout({ children }: LayoutProps<'/'>) {
 async function Shell({ children }: { children: React.ReactNode }) {
   await requireAdmin()
   const supabase = await createServerSupabase()
+  // Purge-on-access: after any signed-in admin page is sent, delete proof photos of disputes decided
+  // more than 28 days ago, with this moderator's own session (no service role). Runs after the
+  // response, so it never slows the page, and never throws, so a failure never breaks it.
+  after(() => purgeOldProofs(supabaseProofStore(supabase), new Date()))
   const [reports, reviews] = await Promise.all([
     supabase.from('reports').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase.from('review_requests').select('id', { count: 'exact', head: true }).eq('status', 'open'),

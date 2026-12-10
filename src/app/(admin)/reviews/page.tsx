@@ -4,7 +4,6 @@ import type { Database } from '@/lib/database.types'
 import { dueState } from '@/lib/disputeTime'
 import { publicEnv } from '@/lib/env'
 import { DISPUTE_REASON_LABELS, PLATFORM_LABELS } from '@/lib/labels'
-import { purgeOldProofs, supabaseProofStore } from '@/lib/proofPurge'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { DisputeList, type DisputeView } from '@/components/DisputeItem'
 
@@ -30,10 +29,7 @@ async function DisputeQueue() {
   await requireAdmin()
 
   const supabase = await createServerSupabase()
-  // Purge-on-access, with the moderator's own session: delete proof photos of disputes decided more than
-  // 30 days ago (storage policy dispute_proof_admin_delete), then clear their paths. Runs alongside the
-  // queue load and never throws, so a failure never breaks the page.
-  const purge = purgeOldProofs(supabaseProofStore(supabase), new Date())
+  // Old proof photos are purged after every admin page by the admin layout (src/app/(admin)/layout.tsx).
 
   // Oldest first. A dispute is overdue exactly when it is older than 48 h, so oldest-first already
   // lists every overdue dispute before the rest.
@@ -43,7 +39,6 @@ async function DisputeQueue() {
     .eq('status', 'open')
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
-  await purge
   if (error) throw new Error('Could not load disputes')
 
   const reportIds = [...new Set((disputes ?? []).flatMap((d) => (d.report_id ? [d.report_id] : [])))]
