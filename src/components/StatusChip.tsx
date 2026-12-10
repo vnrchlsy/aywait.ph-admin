@@ -2,21 +2,21 @@ import type { Database } from '@/lib/database.types'
 
 type Status = Database['public']['Enums']['report_status']
 
-// Neutral on purpose: status is told apart by a small mark and the word, never by colour.
+// One neutral style on purpose: status is told apart by a small mark and the word, never by colour.
 const MARKS: Record<Status, string> = {
   pending: '○',
-  published: '●',
-  rejected: '✕',
-  removed: '–',
+  verified: '●',
+  contested: '!',
+  archived: '–',
 }
 
 export function StatusChip({ status }: { status: Status }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-soft px-2 py-0.5 text-xs font-bold text-ink">
+    <span data-status={status} className="inline-flex items-center gap-1 border-[3px] border-line bg-soft px-2 py-0.5 font-mono text-xs font-bold uppercase text-ink">
       <span aria-hidden="true" className="text-muted">
         {MARKS[status]}
       </span>
-      {status}
+      {status.toUpperCase()}
     </span>
   )
 }

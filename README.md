@@ -1,6 +1,6 @@
 # aywait.ph-admin
 
-Moderator site for AyWait PH: report queue, add from a public post, edit/remove reports, review requests. Only users whose profile role is `admin` can use it.
+Moderator site for AyWait PH: report queue, add from a public post, edit/remove reports, disputes (uphold or reject). Only users whose profile role is `admin` can use it.
 
 ## Local development
 
@@ -25,8 +25,13 @@ Tests: `pnpm test` (vitest), `pnpm test:e2e` (Playwright; resets and reseeds the
 | `NEXT_PUBLIC_PUBLIC_SITE_URL` | `http://localhost:3000` | `https://aywait.ph` (public site; used for "view on site" links) |
 | `NEXT_PUBLIC_DEV_LOGIN` | `true` | **unset** (the dev sign-in is for the local stack only) |
 | `SUPABASE_SERVICE_ROLE_KEY` | local service role key (e2e tests only) | **do not set** |
+| `SMTP_HOST` / `SMTP_PORT` | `127.0.0.1` / `54325` (local mail catcher, Mailpit UI at `http://127.0.0.1:54324`) | your SMTP provider |
+| `SMTP_USER` / `SMTP_PASS` | blank (no auth) | your SMTP credentials |
+| `SMTP_FROM` | `AyWait PH <no-reply@aywait.local>` | e.g. `AyWait PH <no-reply@aywait.ph>` |
 
 - The admin site never uses the service role key: every query runs as the signed-in moderator under RLS. Locally only the e2e tests read it from `.env.local`. Don't add it to the admin Vercel project.
+- Dispute proof photos are deleted 28 days after a decision, in the background after any admin page loads, with the moderator's own session (admins may delete in the `dispute-proof` bucket). There is no scheduled job: deletion runs only when a moderator uses the admin site, so someone must sign in at least every couple of days to keep the Privacy notice's promise that photos are gone within 30 days of a decision.
+- SMTP sends the dispute outcome email (Uphold / Reject, and Remove on a report page, which closes its open dispute as upheld). If a send fails the decision still stands and the screen shows "Email not sent".
 - A missing required variable fails with an error naming it. The `NEXT_PUBLIC_*` values must be present at build time.
 - Node: the scripts set `NODE_OPTIONS=--experimental-websocket` for Node 20 (supabase-js needs a global `WebSocket`); harmless on Node 22+.
 

@@ -28,3 +28,14 @@ export function serverEnv() {
     supabaseServiceRoleKey: required('SUPABASE_SERVICE_ROLE_KEY', process.env.SUPABASE_SERVICE_ROLE_KEY),
   }
 }
+
+/** SMTP settings. Asserted only when mail is actually sent, so pages that never send mail don't need them. */
+export function smtpEnv() {
+  return {
+    host: required('SMTP_HOST', process.env.SMTP_HOST),
+    port: Number(required('SMTP_PORT', process.env.SMTP_PORT)),
+    user: process.env.SMTP_USER || undefined,
+    pass: process.env.SMTP_PASS || undefined,
+    from: required('SMTP_FROM', process.env.SMTP_FROM),
+  }
+}

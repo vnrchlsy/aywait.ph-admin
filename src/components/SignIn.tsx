@@ -43,15 +43,15 @@ export default function SignIn({ next = '/' }: { next?: string }) {
         Continue with Google
       </Button>
       {devLogin && (
-        <form onSubmit={dev} className="space-y-2 rounded-lg border border-dashed border-line p-3">
+        <form onSubmit={dev} className="space-y-2 border-[3px] border-dashed border-line p-3">
           <h2 className="text-sm font-bold text-muted">Dev sign-in</h2>
           <label className="block text-sm">
             Email
-            <input name="email" type="email" required className="mt-1 w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink" />
+            <input name="email" type="email" required className="mt-1 w-full min-h-11 border-[3px] border-line bg-surface px-3 py-2 text-ink" />
           </label>
           <label className="block text-sm">
             Password
-            <input name="password" type="password" required className="mt-1 w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink" />
+            <input name="password" type="password" required className="mt-1 w-full min-h-11 border-[3px] border-line bg-surface px-3 py-2 text-ink" />
           </label>
           <Button type="submit" variant="primary" disabled={busy}>
             Sign in
@@ -59,7 +59,7 @@ export default function SignIn({ next = '/' }: { next?: string }) {
         </form>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="text-sm font-bold text-ink">
           {error}
         </p>
       )}

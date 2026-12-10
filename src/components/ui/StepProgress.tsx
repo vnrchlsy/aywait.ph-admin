@@ -8,11 +8,11 @@ export function StepProgress({ step, total, name }: { step: number; total: numbe
         aria-valuenow={step}
         aria-valuemin={1}
         aria-valuemax={total}
-        className="h-2 w-full overflow-hidden rounded-full bg-soft"
+        className="h-3 w-full overflow-hidden border-[3px] border-line bg-soft"
       >
-        <div className="h-full rounded-full bg-blue" style={{ width: `${pct}%` }} />
+        <div className="h-full bg-ink" style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-2 text-sm text-muted">
+      <p className="mt-2 font-mono text-sm text-muted">
         <span className="font-bold text-ink">
           Step {step} of {total}
         </span>

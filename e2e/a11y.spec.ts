@@ -2,6 +2,7 @@ import { test, expect, type Page, type APIRequestContext } from '@playwright/tes
 import AxeBuilder from '@axe-core/playwright'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { backdateDispute, cleanPlates, seedDispute, seedVerifiedReport, uploadProof } from './rest'
 
 function devPassword(): string {
   const env = readFileSync(path.resolve(process.cwd(), '../aywait.ph-backend/.env'), 'utf8')
@@ -21,7 +22,9 @@ const SUPABASE_URL = readEnv('.env.local', 'NEXT_PUBLIC_SUPABASE_URL')
 const SERVICE_KEY = readEnv('.env.local', 'SUPABASE_SERVICE_ROLE_KEY')
 const headers = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' }
 const PENDING_SUMMARY = 'Axe check pending report.'
-const REVIEW_MESSAGE = 'Axe check review request.'
+const DISPUTE_PLATE = 'AXE2001'
+const OVERDUE_PLATE = 'AXE2002'
+const DISPUTE_SUMMARY = 'Axe check disputed report.'
 
 async function post(request: APIRequestContext, table: string, body: Record<string, unknown>) {
   const res = await request.post(`${SUPABASE_URL}/rest/v1/${table}`, {
@@ -34,26 +37,34 @@ async function post(request: APIRequestContext, table: string, body: Record<stri
 
 let reportId = ''
 
-// Seed one pending report and one open review request so the item markup is scanned; removed afterwards
-// so the other specs see the fixtures they expect.
+// Seed one pending report and two open disputes (one with a proof photo, one overdue) so the item markup
+// is scanned; removed afterwards so the other specs see the fixtures they expect.
 test.beforeAll(async ({ request }) => {
-  const res = await request.get(`${SUPABASE_URL}/rest/v1/reports?plate=eq.XYZ5678&status=eq.published&limit=1`, { headers })
+  const res = await request.get(`${SUPABASE_URL}/rest/v1/reports?plate=eq.XYZ5678&status=eq.verified&limit=1`, { headers })
   const [base] = (await res.json()) as Record<string, unknown>[]
   const { id: _id, created_at: _c, ...clone } = base
   void _id
   void _c
   reportId = await post(request, 'reports', { ...clone, status: 'pending', summary: PENDING_SUMMARY, reviewed_by: null, reviewed_at: null })
-  await post(request, 'review_requests', {
-    plate: 'XYZ5678',
-    report_id: base.id,
+
+  const proofPath = `e2e/axe-${Date.now()}.png`
+  await uploadProof(request, proofPath)
+  await seedDispute(request, {
+    reportId: await seedVerifiedReport(request, DISPUTE_PLATE, DISPUTE_SUMMARY),
+    email: `axe-${Date.now()}@dispute.test`,
     reason: 'wrong_plate',
-    message: REVIEW_MESSAGE,
-    contact_email: 'axe@example.com',
+    proofPath,
   })
+  const overdueId = await seedDispute(request, {
+    reportId: await seedVerifiedReport(request, OVERDUE_PLATE, 'Axe check overdue disputed report.'),
+    email: `axe-overdue-${Date.now()}@dispute.test`,
+    reason: 'new_owner',
+  })
+  await backdateDispute(request, overdueId, 49)
 })
 
 test.afterAll(async ({ request }) => {
-  await request.delete(`${SUPABASE_URL}/rest/v1/review_requests?message=eq.${encodeURIComponent(REVIEW_MESSAGE)}`, { headers })
+  await cleanPlates(request, [DISPUTE_PLATE, OVERDUE_PLATE])
   await request.delete(`${SUPABASE_URL}/rest/v1/reports?id=eq.${reportId}`, { headers })
 })
 
@@ -77,7 +88,7 @@ const pages = [
   { url: '/', heading: 'Queue' },
   { url: '/add', heading: 'Add from post' },
   { url: '/reports', heading: 'Reports' },
-  { url: '/reviews', heading: 'Review requests' },
+  { url: '/reviews', heading: 'Disputes' },
 ]
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -93,11 +104,22 @@ for (const scheme of ['light', 'dark'] as const) {
         await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible()
         await expect(page.getByText('Loading…')).toHaveCount(0)
         if (url === '/') await expect(page.getByRole('article').filter({ hasText: PENDING_SUMMARY })).toBeVisible()
-        if (url === '/reviews') await expect(page.getByRole('article').filter({ hasText: REVIEW_MESSAGE })).toBeVisible()
+        if (url === '/reviews') {
+          await expect(page.getByRole('article').filter({ hasText: DISPUTE_SUMMARY }).getByRole('img', { name: 'Proof image' })).toBeVisible()
+          await expect(page.getByText(/OVERDUE by/)).toBeVisible()
+        }
         if (url === '/reports') await expect(page.getByTestId('report-row').filter({ hasText: PENDING_SUMMARY })).toBeVisible()
         await check(page)
       })
     }
+
+    test('/reviews confirm step has no serious accessibility violations', async ({ page }) => {
+      await page.goto('/reviews')
+      const item = page.getByRole('article').filter({ hasText: DISPUTE_SUMMARY })
+      await item.getByRole('button', { name: 'Reject dispute' }).click()
+      await expect(item.getByRole('button', { name: 'Confirm reject' })).toBeVisible()
+      await check(page)
+    })
 
     test('/reports/[id] edit form and remove confirm have no serious accessibility violations', async ({ page }) => {
       await page.goto(`/reports/${reportId}`)

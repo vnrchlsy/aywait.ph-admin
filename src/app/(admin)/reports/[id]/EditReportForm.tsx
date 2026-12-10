@@ -10,7 +10,7 @@ import type { Database } from '@/lib/database.types'
 type Report = Database['public']['Tables']['reports']['Row']
 
 const input =
-  'mt-1 block min-h-11 w-full rounded-xl border-[1.5px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue'
+  'mt-1 block min-h-11 w-full border-[3px] border-line bg-surface px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink'
 
 export function EditReportForm({ report }: { report: Report }) {
   const [error, setError] = useState<{ message: string; field?: string } | null>(null)
@@ -85,7 +85,7 @@ export function EditReportForm({ report }: { report: Report }) {
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
           {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
             <label key={value} className="flex min-h-11 items-center gap-2">
-              <input className="size-5 accent-blue" type="checkbox" name="categories" value={value} defaultChecked={report.categories.includes(value as Report['categories'][number])} />
+              <input className="size-5 accent-ink" type="checkbox" name="categories" value={value} defaultChecked={report.categories.includes(value as Report['categories'][number])} />
               {label}
             </label>
           ))}
@@ -97,7 +97,7 @@ export function EditReportForm({ report }: { report: Report }) {
       </label>
 
       {error && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="text-sm font-bold text-ink">
           {error.message}
         </p>
       )}
