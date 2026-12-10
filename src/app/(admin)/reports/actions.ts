@@ -1,7 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth'
+import { sendMail } from '@/lib/mailer'
+import { outcomeEmail } from '@/lib/outcomeEmail'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { normalizePlate } from '@/lib/plate'
 import { postReportSchema, reportFieldsSchema, SOURCE_SITES } from '@/lib/schemas'
@@ -94,20 +97,57 @@ export async function updateReport(id: string, formData: FormData): Promise<Repo
   return { ok: true }
 }
 
-export async function removeReport(id: string, note?: string): Promise<ReportActionResult> {
+export type RemoveReportResult =
+  | { ok: true; disputesClosed: number; emailed: number }
+  | { ok: false; error: string }
+
+/**
+ * Archives a report. Any open dispute on it is closed as upheld in the same database call, which
+ * returns those disputes; each disputer gets the upheld outcome email. A failed send never undoes the
+ * removal (the result says how many emails went out).
+ */
+export async function removeReport(id: string, note?: string): Promise<RemoveReportResult> {
   await requireAdmin()
-  if (typeof id !== 'string' || !id) return { ok: false, error: 'Invalid request.' }
+  if (!z.uuid().safeParse(id).success) return { ok: false, error: 'Invalid request.' }
   const adminNote = typeof note === 'string' ? note.trim().slice(0, 500) || null : null
 
-  // Atomic in the database: report -> archived and any open dispute on it -> removed.
-  // Called with the admin's own session (not the service role); the function checks the role.
   const supabase = await createServerSupabase()
-  const { error } = await supabase.rpc('remove_report', { p_id: id, p_note: adminNote ?? undefined })
-  revalidate(id)
-  revalidatePath('/reviews')
+  const { data: report, error: loadError } = await supabase
+    .from('reports')
+    .select('status, plate_display')
+    .eq('id', id)
+    .maybeSingle()
+  if (loadError) {
+    console.error('removeReport: load failed:', loadError.code, loadError.message)
+    return { ok: false, error: 'Could not remove the report. Try again.' }
+  }
+  if (!report) return { ok: false, error: 'Report not found.' }
+  if (report.status === 'archived') {
+    revalidate(id)
+    return { ok: false, error: 'Already removed.' }
+  }
+
+  // Atomic in the database: report -> archived and any open dispute on it -> removed (upheld).
+  // Called with the admin's own session (not the service role); the function checks the role.
+  const { data: closed, error } = await supabase.rpc('remove_report', { p_id: id, p_note: adminNote ?? undefined })
   if (error) {
     console.error('removeReport failed:', error.code, error.message)
     return { ok: false, error: 'Could not remove the report. Try again.' }
   }
-  return { ok: true }
+
+  let emailed = 0
+  for (const d of closed ?? []) {
+    try {
+      await sendMail({ to: d.contact_email, ...outcomeEmail({ plate: report.plate_display || d.plate, outcome: 'uphold' }) })
+      emailed++
+    } catch (err) {
+      // Never log the address. The removal stands; the page says the email was not sent.
+      const code = (err as { code?: unknown } | null)?.code
+      console.error('removeReport: outcome email not sent:', typeof code === 'string' ? code : 'send failed')
+    }
+  }
+
+  revalidate(id)
+  revalidatePath('/reviews')
+  return { ok: true, disputesClosed: closed?.length ?? 0, emailed }
 }
