@@ -9,6 +9,7 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
   angkas: 'Angkas',
   joyride: 'JoyRide',
   grab: 'Grab',
+  green_gsm: 'Green GSM',
   other: 'Other',
 }
 
