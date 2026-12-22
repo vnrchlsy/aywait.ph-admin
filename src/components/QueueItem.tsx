@@ -50,7 +50,7 @@ export function QueueItem({
       )}
       <p className="mt-3 text-sm text-muted">{report.categories.map((c) => CATEGORY_LABELS[c]).join(', ')}</p>
       <p className="mt-1 text-sm text-muted">{when}</p>
-      <p className="mt-3 whitespace-pre-wrap">{report.summary}</p>
+      <p className="mt-3 whitespace-pre-wrap">{report.summary || <span className="text-muted">No summary written.</span>}</p>
       <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
         <SourceLabel source={report.source_type} />
         <span>

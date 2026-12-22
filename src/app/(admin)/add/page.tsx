@@ -75,7 +75,7 @@ export default function Page() {
         </label>
         <label className="block text-sm">
           Plate
-          <input name="plate" type="text" maxLength={12} autoComplete="off" aria-invalid={invalid('plate')} className={input} />
+          <input name="plate" type="text" maxLength={20} autoComplete="off" aria-invalid={invalid('plate')} className={input} />
         </label>
         <label className="block text-sm">
           App
@@ -116,7 +116,7 @@ export default function Page() {
           </div>
         </fieldset>
         <label className="block text-sm">
-          Summary
+          Summary (optional)
           <textarea name="summary" rows={4} maxLength={500} aria-invalid={invalid('summary')} className={input} />
         </label>
 

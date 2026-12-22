@@ -186,7 +186,7 @@ export function DisputeItem({
               Report is for {report.otherPlate}
             </p>
           )}
-          <p className="mt-2 whitespace-pre-wrap">{report.summary}</p>
+          <p className="mt-2 whitespace-pre-wrap">{report.summary || <span className="text-muted">No summary written.</span>}</p>
           <p className="mt-1 text-muted">
             Incident <time dateTime={report.incidentDate}>{report.incidentDate}</time> · {report.platform}
           </p>

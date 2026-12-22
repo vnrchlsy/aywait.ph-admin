@@ -16,6 +16,9 @@ describe('plateFontScale', () => {
     expect(s).toBeGreaterThan(0.72)
     expect(s).toBeLessThan(1)
   })
+  it('keeps shrinking for a 15-digit temporary plate', () => {
+    expect(plateFontScale('130100000123456')).toBeCloseTo(0.576)
+  })
   it('counts spaces at partial weight', () => {
     expect(plateFontScale('ABCD 1234')).toBeLessThan(1)
   })

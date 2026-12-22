@@ -40,7 +40,7 @@ function href(plate: string, status: StatusFilter | '', page: number) {
 async function ReportList({ searchParams }: { searchParams: PageProps<'/reports'>['searchParams'] }) {
   await requireAdmin()
   const sp = await searchParams
-  const rawPlate = first(sp.plate).trim().slice(0, 12)
+  const rawPlate = first(sp.plate).trim().slice(0, 20)
   const pageNum = Math.max(1, Math.min(10_000, parseInt(first(sp.page), 10) || 1))
   const rawStatus = first(sp.status)
   const status = STATUSES.find((s) => s === rawStatus) ?? ''
@@ -54,7 +54,7 @@ async function ReportList({ searchParams }: { searchParams: PageProps<'/reports'
         <input
           name="plate"
           type="text"
-          maxLength={12}
+          maxLength={20}
           autoComplete="off"
           placeholder="Search by plate"
           defaultValue={rawPlate}

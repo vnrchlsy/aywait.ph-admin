@@ -17,6 +17,9 @@ describe('postReportSchema', () => {
   it('accepts a valid https TikTok URL', () => {
     expect(postReportSchema.safeParse(valid).success).toBe(true)
   })
+  it('accepts an empty summary', () => {
+    expect(postReportSchema.safeParse({ ...valid, summary: '' }).success).toBe(true)
+  })
   it('trims the URL', () => {
     const r = postReportSchema.safeParse({ ...valid, sourceUrl: '  https://www.tiktok.com/@x/video/1  ' })
     expect(r.success && r.data.sourceUrl).toBe('https://www.tiktok.com/@x/video/1')
