@@ -12,7 +12,6 @@ export function readEnv(file: string, key: string): string {
 
 export const SUPABASE_URL = readEnv('.env.local', 'NEXT_PUBLIC_SUPABASE_URL')
 const SERVICE_KEY = readEnv('.env.local', 'SUPABASE_SERVICE_ROLE_KEY')
-const ANON_KEY = readEnv('.env.local', 'NEXT_PUBLIC_SUPABASE_ANON_KEY')
 
 export const serviceHeaders = {
   apikey: SERVICE_KEY,
@@ -20,10 +19,10 @@ export const serviceHeaders = {
   'Content-Type': 'application/json',
 }
 
-// What the public site reads: the anon view of verified reports only.
+// What the public site reads: the view of verified reports only (service role; the public key can't read it).
 export async function publicSummaries(request: APIRequestContext, plate: string): Promise<string[]> {
   const res = await request.get(`${SUPABASE_URL}/rest/v1/public_reports?plate=eq.${plate}&select=summary`, {
-    headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` },
+    headers: serviceHeaders,
   })
   return ((await res.json()) as { summary: string }[]).map((r) => r.summary)
 }

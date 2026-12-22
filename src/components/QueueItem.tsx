@@ -8,7 +8,16 @@ import type { Database } from '@/lib/database.types'
 
 type Report = Database['public']['Tables']['reports']['Row']
 
-export function QueueItem({ report, screenshotUrl }: { report: Report; screenshotUrl: string | null }) {
+export function QueueItem({
+  report,
+  screenshotUrl,
+  sameReporter,
+}: {
+  report: Report
+  screenshotUrl: string | null
+  /** Other reports on this plate from the same account. */
+  sameReporter: number
+}) {
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -33,6 +42,12 @@ export function QueueItem({ report, screenshotUrl }: { report: Report; screensho
         </h2>
         <span className="text-sm text-muted">{PLATFORM_LABELS[report.platform]}</span>
       </div>
+      {sameReporter > 0 && (
+        <p className="mt-3 border-[3px] border-line bg-soft p-2 text-sm font-bold text-ink">
+          <span aria-hidden="true">⚠ </span>
+          Same reporter: {sameReporter} other {sameReporter === 1 ? 'report' : 'reports'} on this plate
+        </p>
+      )}
       <p className="mt-3 text-sm text-muted">{report.categories.map((c) => CATEGORY_LABELS[c]).join(', ')}</p>
       <p className="mt-1 text-sm text-muted">{when}</p>
       <p className="mt-3 whitespace-pre-wrap">{report.summary}</p>

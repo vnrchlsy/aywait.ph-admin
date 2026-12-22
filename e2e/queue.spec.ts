@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { publicSummaries, serviceRows } from './rest'
+import { publicSummaries, serviceHeaders, serviceRows } from './rest'
 
 function readEnv(file: string, key: string): string {
   const env = readFileSync(path.resolve(process.cwd(), file), 'utf8')
@@ -104,4 +104,23 @@ test('nav has Queue, Disputes, Reports, Add from post', async ({ page }) => {
   await expect(nav.getByRole('link', { name: /^Queue/ })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Reports' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Add from post' })).toBeVisible()
+})
+
+test('the queue warns when one passenger sent several reports on a plate', async ({ page, request }) => {
+  const headers = { ...serviceHeaders, Prefer: 'return=representation' }
+  const [passenger] = await serviceRows(request, 'profiles?select=id&role=eq.passenger&limit=1')
+  const row = (n: number) => ({
+    plate_display: 'SMR 1234', platform: 'grab', categories: ['other'], summary: `Same reporter ${n}`,
+    incident_date: '2026-12-01', source_type: 'verified_booking', evidence_path: `seed/smr-${n}.png`, submitted_by: passenger.id,
+  })
+  try {
+    const res = await request.post(`${SUPABASE_URL}/rest/v1/reports`, { headers, data: [row(1), row(2)] })
+    expect(res.ok(), await res.text()).toBe(true)
+    await signIn(page, 'admin@aywait.test')
+    const cards = page.getByRole('article').filter({ hasText: 'SMR 1234' })
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first()).toContainText('Same reporter: 1 other report on this plate')
+  } finally {
+    await request.delete(`${SUPABASE_URL}/rest/v1/reports?plate=eq.SMR1234`, { headers })
+  }
 })
