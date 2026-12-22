@@ -75,7 +75,7 @@ export async function seedVerifiedReport(request: APIRequestContext, plate: stri
 }
 
 // A 1x1 PNG.
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
+export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
 export async function uploadProof(request: APIRequestContext, path: string): Promise<void> {
   const res = await request.post(`${SUPABASE_URL}/storage/v1/object/dispute-proof/${path}`, {

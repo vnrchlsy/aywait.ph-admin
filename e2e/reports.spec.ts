@@ -50,9 +50,9 @@ test('moderator searches, edits and removes reports for ABC1234', async ({ page,
   await expect.poll(() => publicSummaries(request, 'ABC1234')).toContain(newSummary)
 
   // Validation error keeps the form
-  await page.getByLabel('Summary').fill('')
+  await page.getByRole('textbox', { name: 'Plate', exact: true }).fill('')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('Describe what happened')).toBeVisible()
+  await expect(page.getByText('Enter a valid plate number')).toBeVisible()
 
   // Remove the verified-booking report: no source fields are offered; removal is a deliberate two-step
   await page.goto('/reports?plate=ABC1234')
@@ -74,7 +74,7 @@ test('moderator searches, edits and removes reports for ABC1234', async ({ page,
   await expect(page.getByText('Any open dispute on it is closed as upheld')).toBeVisible()
   await page.getByLabel('Note (the reporter may see this)').fill('Duplicate of another report')
   await page.getByRole('button', { name: 'Confirm remove' }).click()
-  await expect(page.getByRole('status')).toHaveText('Removed. The open dispute was closed as upheld. Outcome email sent.')
+  await expect(page.getByRole('status').filter({ hasText: 'Removed' })).toHaveText('Removed. The open dispute was closed as upheld. Outcome email sent.')
   await expect(page.getByText('Admin note: Duplicate of another report')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Remove…' })).toHaveCount(0)
 

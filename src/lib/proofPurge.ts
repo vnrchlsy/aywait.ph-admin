@@ -73,6 +73,31 @@ export async function purgeOldProofs(store: ProofStore, now: Date): Promise<numb
   }
 }
 
+/** Deleting and checking objects in one private bucket. */
+function bucketObjects(db: SupabaseClient<Database>, bucketName: string): Pick<ProofStore, 'deleteObjects' | 'missingObjects'> {
+  return {
+    async deleteObjects(paths) {
+      const { data, error } = await db.storage.from(bucketName).remove(paths)
+      if (error) throw new Error(`delete: ${error.message}`)
+      return (data ?? []).map((o) => o.name)
+    },
+    async missingObjects(paths) {
+      const bucket = db.storage.from(bucketName)
+      const checks = await Promise.all(
+        paths.map(async (p) => {
+          try {
+            const { data } = await bucket.exists(p)
+            return data ? null : p
+          } catch {
+            return null // unknown: keep the path and retry next time
+          }
+        }),
+      )
+      return checks.filter((p): p is string => p !== null)
+    },
+  }
+}
+
 /** ProofStore over the moderator's own (cookie) client. */
 export function supabaseProofStore(db: SupabaseClient<Database>): ProofStore {
   return {
@@ -89,27 +114,37 @@ export function supabaseProofStore(db: SupabaseClient<Database>): ProofStore {
       if (error) throw new Error(`list: ${error.message}`)
       return data ?? []
     },
-    async deleteObjects(paths) {
-      const { data, error } = await db.storage.from('dispute-proof').remove(paths)
-      if (error) throw new Error(`delete: ${error.message}`)
-      return (data ?? []).map((o) => o.name)
-    },
-    async missingObjects(paths) {
-      const bucket = db.storage.from('dispute-proof')
-      const checks = await Promise.all(
-        paths.map(async (p) => {
-          try {
-            const { data } = await bucket.exists(p)
-            return data ? null : p
-          } catch {
-            return null // unknown: keep the path and retry next time
-          }
-        }),
-      )
-      return checks.filter((p): p is string => p !== null)
-    },
+    ...bucketObjects(db, 'dispute-proof'),
     async clearProofPaths(ids) {
       const { error } = await db.from('review_requests').update({ proof_path: null }).in('id', ids)
+      if (error) throw new Error(`clear: ${error.message}`)
+    },
+  }
+}
+
+/**
+ * The same purge for passengers' booking screenshots: 28 days after a report was published, rejected or
+ * removed. Pending reports still need theirs, and a disputed report keeps it until the dispute is decided
+ * (deciding it resets reviewed_at).
+ */
+export function supabaseEvidenceStore(db: SupabaseClient<Database>): ProofStore {
+  return {
+    async listResolvedWithProof(before) {
+      const { data, error } = await db
+        .from('reports')
+        .select('id, reviewed_at, evidence_path')
+        .in('status', ['verified', 'archived'])
+        .not('evidence_path', 'is', null)
+        .lt('reviewed_at', before)
+        .order('reviewed_at', { ascending: true })
+        .order('id', { ascending: true })
+        .limit(100)
+      if (error) throw new Error(`list: ${error.message}`)
+      return (data ?? []).map((r) => ({ id: r.id, status: 'kept', resolved_at: r.reviewed_at, proof_path: r.evidence_path }))
+    },
+    ...bucketObjects(db, 'evidence'),
+    async clearProofPaths(ids) {
+      const { error } = await db.from('reports').update({ evidence_path: null }).in('id', ids)
       if (error) throw new Error(`clear: ${error.message}`)
     },
   }

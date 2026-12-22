@@ -53,7 +53,7 @@ const reportFieldsShape = {
   platform: z.enum(platforms, { error: 'Choose the app' }),
   plate: z
     .string()
-    .max(12, { error: 'Enter a valid plate number' })
+    .max(20, { error: 'Enter a valid plate number' })
     .refine((v) => normalizePlate(v) !== null, { error: 'Enter a valid plate number' }),
   incidentDate: z
     .string()
@@ -71,7 +71,6 @@ const reportFieldsShape = {
   summary: z
     .string()
     .trim()
-    .min(1, { error: 'Describe what happened' })
     .max(500, { error: 'Summary must be 500 characters or fewer' }),
 }
 

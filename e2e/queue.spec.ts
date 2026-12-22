@@ -54,7 +54,7 @@ test('moderator publishes and rejects pending reports', async ({ page, request }
   await expect(ghi).toBeVisible()
   await expect(def.getByText('JoyRide')).toBeVisible()
   await expect(def.getByText('Unsafe gear')).toBeVisible()
-  await expect(def.getByText('Verified booking')).toBeVisible()
+  await expect(def.getByText('Booking checked')).toBeVisible()
 
   // Signed screenshot URL
   const link = def.getByRole('link', { name: 'View screenshot' })

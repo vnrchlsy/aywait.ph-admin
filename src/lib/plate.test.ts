@@ -18,6 +18,13 @@ describe('normalizePlate', () => {
     expect(normalizePlate('😀')).toBeNull()
   })
 
+  it('accepts the 15-digit MV file number on a temporary plate, and no other long number', () => {
+    expect(normalizePlate('1301-00000123456')).toBe('130100000123456')
+    expect(normalizePlate('13010000012345')).toBeNull()
+    expect(normalizePlate('1301000001234567')).toBeNull()
+    expect(normalizePlate('13010000012345A')).toBeNull()
+  })
+
   it('rejects inputs longer than 8 characters', () => {
     expect(normalizePlate('ABCDEFGHJ')).toBeNull()
   })

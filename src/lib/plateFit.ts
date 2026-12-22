@@ -15,10 +15,11 @@ function plateWeight(value: string): number {
   return w
 }
 
-/** Font scale for a plate value: 1 up to 8 characters of width, down to 0.72 at 12. */
+/** Font scale for a plate value: 1 up to 8 characters of width, down to 0.72 at 12, then smaller still. */
 export function plateFontScale(value: string): number {
   const n = plateWeight(value)
   if (n <= FULL_AT) return 1
-  if (n >= MIN_AT) return MIN_SCALE
+  // Longer values (15-digit temporary plates) keep the width of 12 characters.
+  if (n >= MIN_AT) return MIN_SCALE * (MIN_AT / n)
   return 1 - ((1 - MIN_SCALE) * (n - FULL_AT)) / (MIN_AT - FULL_AT)
 }

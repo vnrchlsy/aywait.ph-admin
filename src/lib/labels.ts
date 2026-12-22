@@ -23,7 +23,7 @@ export const CATEGORY_LABELS: Record<ReportCategory, string> = {
 }
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
-  verified_booking: 'Verified booking',
+  verified_booking: 'Booking checked',
   public_post: 'From a public post',
 }
 

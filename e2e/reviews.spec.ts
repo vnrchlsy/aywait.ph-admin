@@ -3,6 +3,7 @@ import {
   backdateDispute,
   cleanPlates,
   mailsTo,
+  PNG,
   proofExists,
   publicSummaries,
   readEnv,
@@ -228,6 +229,41 @@ test('proof of a dispute decided more than 28 days ago is deleted after any admi
   const proofPathOf = async (id: string) => (await serviceRows(request, `review_requests?id=eq.${id}&select=proof_path`))[0].proof_path
   await expect.poll(() => proofPathOf(d.id)).toBeNull()
   await expect.poll(() => proofPathOf(missing.id)).toBeNull()
+})
+
+test('booking screenshots are deleted 28 days after a decision, but kept while pending or disputed', async ({ page, request }) => {
+  const paths: Record<string, string> = {}
+  for (const [plate, status, days] of [
+    ['EVD1001', 'verified', 29],
+    ['EVD1002', 'verified', 5],
+    ['EVD1003', 'contested', 40],
+    ['EVD1004', 'pending', 40],
+  ] as const) {
+    const id = await seedVerifiedReport(request, plate, `Evidence purge ${plate}`)
+    paths[plate] = `e2e/${plate}-${Date.now()}.png`
+    const up = await request.post(`${SUPABASE_URL}/storage/v1/object/evidence/${paths[plate]}`, {
+      headers: { ...serviceHeaders, 'Content-Type': 'image/png' },
+      data: PNG,
+    })
+    expect(up.ok(), await up.text()).toBe(true)
+    await servicePatch(request, `reports?id=eq.${id}`, {
+      status,
+      evidence_path: paths[plate],
+      reviewed_at: new Date(Date.now() - days * 86_400_000).toISOString(),
+    })
+  }
+  const pathOf = async (plate: string) => (await serviceRows(request, `reports?plate=eq.${plate}&select=evidence_path`))[0].evidence_path
+  const exists = async (p: string) =>
+    (await request.get(`${SUPABASE_URL}/storage/v1/object/authenticated/evidence/${p}`, { headers: serviceHeaders })).ok()
+
+  await signIn(page)
+  await expect.poll(() => pathOf('EVD1001')).toBeNull()
+  expect(await exists(paths.EVD1001)).toBe(false)
+  for (const plate of ['EVD1002', 'EVD1003', 'EVD1004']) {
+    expect(await pathOf(plate), plate).toBe(paths[plate])
+    expect(await exists(paths[plate]), plate).toBe(true)
+  }
+  await request.delete(`${SUPABASE_URL}/rest/v1/reports?plate=in.(EVD1001,EVD1002,EVD1003,EVD1004)`, { headers: serviceHeaders })
 })
 
 test('an older plate-level request is closed without changing any report and without an email', async ({ page, request }) => {
